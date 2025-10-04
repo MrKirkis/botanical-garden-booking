@@ -1,0 +1,32 @@
+.contacts-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.contact-item {
+  margin-bottom: 0;
+}
+
+.contact-item h3 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: #F5F5DC;
+}
+
+.contact-item p {
+  margin-bottom: 0.25rem;
+  color: #E0E0E0;
+}
+
+.contact-item a {
+  color: #F5F5DC;
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.contact-item a:hover {
+  color: white;
+  text-decoration: underline;
+}

@@ -1,0 +1,31 @@
+.social-links {
+  display: flex;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.social-link {
+  width: 40px;
+  height: 40px;
+  border: 2px solid white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: white;
+  transition: all 0.3s ease;
+  background: none;
+  cursor: pointer;
+}
+
+.social-link:hover {
+  background: white;
+  color: #2D4A2D;
+  transform: translateY(-2px);
+}
+
+.social-link:focus {
+  outline: 2px solid #F5F5DC;
+  outline-offset: 2px;
+}

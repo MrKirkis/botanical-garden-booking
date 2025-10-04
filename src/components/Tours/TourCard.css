@@ -1,0 +1,62 @@
+.tour-card {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+.tour-card:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.tour-image {
+  height: 200px;
+  background: linear-gradient(135deg, #4A6B4A, #2D4A2D);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.tour-image-placeholder {
+  font-size: 48px;
+  opacity: 0.8;
+}
+
+.tour-content {
+  padding: 2rem;
+}
+
+.tour-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #2D4A2D;
+  margin-bottom: 1rem;
+}
+
+.tour-description {
+  color: #666;
+  margin-bottom: 0.5rem;
+  line-height: 1.5;
+}
+
+.tour-info {
+  color: #999;
+  font-size: 14px;
+  margin-bottom: 1.5rem;
+}
+
+@media (max-width: 480px) {
+  .tour-content {
+    padding: 1.5rem;
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
