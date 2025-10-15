@@ -9,7 +9,7 @@ export const useScroll = () => {
       const scrollY = window.scrollY
       setIsScrolled(scrollY > 50)
       
-      const sections = ['home', 'tours', 'gallery', 'about', 'contacts']
+  const sections = ['home', 'booking', 'tours', 'gallery', 'about', 'contacts']
       const scrollPosition = scrollY + 100
 
       for (const section of sections) {

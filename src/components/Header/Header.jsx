@@ -6,8 +6,8 @@ const Header = () => {
   const { isScrolled, activeSection } = useScroll()
   const { isMenuOpen, handleNavClick, toggleMenu } = useNavigation()
 
-  const handleBooking = (tourType) => {
-    alert(`Запись на ${tourType} экскурсию. В разработке...`)
+  const handleBooking = () => {
+    handleNavClick('booking')
   }
 
   return (
@@ -50,16 +50,8 @@ const Header = () => {
             </li>
             <li>
               <button 
-                className={`nav-link ${activeSection === 'about' ? 'active' : ''}`}
-                onClick={() => handleNavClick('about')}
-              >
-                О нас
-              </button>
-            </li>
-            <li>
-              <button 
-                className="nav-link nav-link--cta"
-                onClick={() => handleBooking('любую')}
+                className={`nav-link ${activeSection === 'booking' ? 'active' : ''}`}
+                onClick={handleBooking}
               >
                 Запись
               </button>
@@ -72,6 +64,14 @@ const Header = () => {
                 Галерея
               </button>
             </li>
+            <li>
+              <button 
+                className={`nav-link ${activeSection === 'about' ? 'active' : ''}`}
+                onClick={() => handleNavClick('about')}
+              >
+                О нас
+              </button>
+            </li>            
             <li>
               <button 
                 className={`nav-link ${activeSection === 'contacts' ? 'active' : ''}`}

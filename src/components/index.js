@@ -5,6 +5,7 @@ export { default as Tours } from './Tours/Tours'
 export { default as Gallery } from './Gallery/Gallery'
 export { default as About } from './About/About'
 export { default as Contacts } from './Contacts/Contacts'
+export { default as Booking } from './Booking/Booking'
 
 // Shared components
 export { default as Button } from './shared/Button'

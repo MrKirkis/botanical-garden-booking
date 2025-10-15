@@ -1,4 +1,4 @@
-import { Header, Hero, Tours, Gallery, About, Contacts } from './components'
+import { Header, Hero, Tours, Gallery, About, Contacts, Booking } from './components'
 import './styles/global.css'
 
 function App() {
@@ -7,6 +7,7 @@ function App() {
       <Header />
       <Hero />
       <Tours />
+      <Booking />
       <Gallery />
       <About />
       <Contacts />

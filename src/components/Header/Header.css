@@ -114,6 +114,17 @@
   color: white !important;
 }
 
+.nav-link--primary {
+  background: #2D4A2D;
+  color: #fff !important;
+  font-weight: 600;
+}
+.nav-link--primary:hover {
+  background: #1e3321;
+  color: #fff;
+  transform: translateY(-2px);
+}
+
 .nav-link--cta:hover {
   background: #1e3321;
   transform: translateY(-2px);
