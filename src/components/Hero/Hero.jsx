@@ -11,7 +11,7 @@ const Hero = () => {
         <div className="hero-overlay"></div>
       </div>
       <div className="hero-content">
-        <h1 className="hero-title">Ботанический сад ПГНИУ</h1>
+        <h1 className="hero-title">Ботанический сад имени А.Г.Генкеля, Пермский университет</h1>
         <Button 
           variant="cta"
           size="large"
