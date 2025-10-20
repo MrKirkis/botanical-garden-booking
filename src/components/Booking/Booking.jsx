@@ -93,15 +93,7 @@ const isWeekend = (date) => {
   return day === 0 || day === 6 // 0 - воскресенье, 6 - суббота
 }
 
-const isSameDay = (date1, date2) => {
-  return date1.getDate() === date2.getDate() &&
-         date1.getMonth() === date2.getMonth() &&
-         date1.getFullYear() === date2.getFullYear()
-}
-
 const isAvailableDay = (date) => {
-  // Здесь можно добавить логику проверки доступности даты
-  // Например, исключить праздничные дни или дни без свободных слотов
   return true
 }
 
@@ -135,6 +127,7 @@ const Booking = () => {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [agree, setAgree] = useState(false)
+  const [activeStep, setActiveStep] = useState('type') // type, date, time, contact
 
   const handleSubmit = (e) => {
     e.preventDefault()
@@ -145,18 +138,26 @@ const Booking = () => {
   const availableSlots = date ? getAvailableSlots(date, selectedType) : []
 
   const handleDateChange = (newDate) => {
-    // Преобразуем дату в формат YYYY-MM-DD
     const formattedDate = newDate instanceof Date 
       ? newDate.toISOString().split('T')[0]
       : newDate
     setDate(formattedDate)
-    setSelectedGroup(null) // Сбрасываем выбранное время при смене даты
+    setSelectedGroup(null)
+    setActiveStep('time')
   }
 
   const handleTypeChange = (typeId) => {
     setSelectedType(typeId)
-    setSelectedGroup(null) // Сброс выбранного времени при смене типа
+    setSelectedGroup(null)
+    setActiveStep('date')
   }
+
+  const handleTimeSelect = (slotId) => {
+    setSelectedGroup(slotId)
+    setActiveStep('contact')
+  }
+
+  const isMobile = () => window.innerWidth < 768
 
   return (
     <section id="booking" className="booking">
@@ -166,170 +167,273 @@ const Booking = () => {
           <p className="booking-subtitle">Выберите удобное время для посещения ботанического сада</p>
         </div>
 
+        {/* Mobile Stepper */}
+        {isMobile() && (
+          <div className="booking-stepper">
+            <div className={`stepper-step ${activeStep === 'type' ? 'active' : ''}`}>
+              <span className="stepper-number">1</span>
+              <span className="stepper-label">Тип</span>
+            </div>
+            <div className={`stepper-step ${activeStep === 'date' ? 'active' : ''}`}>
+              <span className="stepper-number">2</span>
+              <span className="stepper-label">Дата</span>
+            </div>
+            <div className={`stepper-step ${activeStep === 'time' ? 'active' : ''}`}>
+              <span className="stepper-number">3</span>
+              <span className="stepper-label">Время</span>
+            </div>
+            <div className={`stepper-step ${activeStep === 'contact' ? 'active' : ''}`}>
+              <span className="stepper-number">4</span>
+              <span className="stepper-label">Данные</span>
+            </div>
+          </div>
+        )}
+
         <Card className="booking-card">
           <form className="booking-form" onSubmit={handleSubmit}>
             <div className="booking-grid">
-              <div className="booking-left">
-                <div className="booking-types">
-                  <h3 className="booking-section-title">Вид экскурсии</h3>
-                  <div className="booking-types-list">
-                    {tourTypes.map(type => (
-                      <button
-                        type="button"
-                        key={type.id}
-                        className={`booking-type-btn${selectedType === type.id ? ' active' : ''}`}
-                        onClick={() => handleTypeChange(type.id)}
-                      >
-                        <span className="booking-type-icon">{type.icon}</span>
-                        <div className="booking-type-info">
-                          <span className="booking-type-label">{type.label}</span>
-                          <span className="booking-type-desc">{type.description}</span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="booking-groups">
-                  <h3 className="booking-section-title">Доступное время</h3>
-                  <div className="booking-groups-list">
-                    {availableSlots.map(slot => (
-                      <button
-                        type="button"
-                        key={slot.id}
-                        className={`booking-group-btn${selectedGroup === slot.id ? ' active' : ''} ${slot.spots === 0 ? 'disabled' : ''}`}
-                        onClick={() => slot.spots > 0 && setSelectedGroup(slot.id)}
-                        disabled={slot.spots === 0}
-                      >
-                        <div className="booking-group-info">
-                          <span className="booking-group-time">{slot.time}</span>
-                          <span className="booking-group-label">
-                            {selectedTourType.label} экскурсия
-                          </span>
-                        </div>
-                        <span className="booking-group-spots">
-                          {slot.spots === 0 ? 'Нет мест' : `Свободно мест: ${slot.spots}/${slot.maxSpots}`}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="booking-right">
-                <div className="booking-date">
-                  <h3 className="booking-section-title">Выберите дату</h3>
-                  <div className="calendar">
-                    <div className="calendar-header">
-                      <button 
-                        type="button"
-                        className="calendar-nav-btn"
-                        onClick={() => {
-                          const newDate = new Date(currentMonth)
-                          newDate.setMonth(newDate.getMonth() - 1)
-                          setCurrentMonth(newDate)
-                        }}
-                      >
-                        ←
-                      </button>
-                      <span className="calendar-month">
-                        {new Date(currentMonth).toLocaleString('ru', { month: 'long', year: 'numeric' })}
-                      </span>
-                      <button 
-                        type="button"
-                        className="calendar-nav-btn"
-                        onClick={() => {
-                          const newDate = new Date(currentMonth)
-                          newDate.setMonth(newDate.getMonth() + 1)
-                          setCurrentMonth(newDate)
-                        }}
-                      >
-                        →
-                      </button>
+              
+              {/* Left Column - Visible on desktop, conditional on mobile */}
+              <div className={`booking-left ${isMobile() && activeStep !== 'type' && activeStep !== 'time' ? 'mobile-hidden' : ''}`}>
+                
+                {/* Types Section */}
+                {(isMobile() && activeStep === 'type') || !isMobile() ? (
+                  <div className="booking-types">
+                    <div className="booking-section-header">
+                      <h3 className="booking-section-title">Вид экскурсии</h3>
+                      {isMobile() && (
+                        <button 
+                          type="button" 
+                          className="mobile-next-btn"
+                          onClick={() => setActiveStep('date')}
+                        >
+                          Далее
+                        </button>
+                      )}
                     </div>
-                    <div className="calendar-weekdays">
-                      {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => (
-                        <div key={day} className="calendar-weekday">{day}</div>
+                    <div className="booking-types-list">
+                      {tourTypes.map(type => (
+                        <button
+                          type="button"
+                          key={type.id}
+                          className={`booking-type-btn${selectedType === type.id ? ' active' : ''}`}
+                          onClick={() => handleTypeChange(type.id)}
+                        >
+                          <span className="booking-type-icon">{type.icon}</span>
+                          <div className="booking-type-info">
+                            <span className="booking-type-label">{type.label}</span>
+                            <span className="booking-type-desc">{type.description}</span>
+                          </div>
+                        </button>
                       ))}
                     </div>
-                    <div className="calendar-days">
-                      {getDaysInMonth(currentMonth).map((day, index) => {
-                        const isSelected = day && date && day.toISOString().split('T')[0] === date
-                        const isDisabled = day && (
-                          day < new Date(new Date().setHours(0,0,0,0)) || 
-                          isWeekend(day) || 
-                          !isAvailableDay(day)
-                        )
-                        
-                        return (
-                          <button
-                            key={day ? day.toISOString() : `empty-${index}`}
-                            type="button"
-                            className={`calendar-day ${
-                              !day ? 'empty' : ''
-                            } ${isSelected ? 'selected' : ''
-                            } ${isDisabled ? 'disabled' : ''
-                            }`}
-                            onClick={() => day && !isDisabled && handleDateChange(day)}
-                            disabled={!day || isDisabled}
+                  </div>
+                ) : null}
+
+                {/* Groups Section */}
+                {(isMobile() && activeStep === 'time') || !isMobile() ? (
+                  <div className="booking-groups">
+                    <div className="booking-section-header">
+                      <h3 className="booking-section-title">Доступное время</h3>
+                      {isMobile() && (
+                        <div className="mobile-nav-buttons">
+                          <button 
+                            type="button" 
+                            className="mobile-back-btn"
+                            onClick={() => setActiveStep('date')}
                           >
-                            {day ? day.getDate() : ''}
+                            Назад
                           </button>
-                        )
-                      })}
+                          <button 
+                            type="button" 
+                            className="mobile-next-btn"
+                            onClick={() => setActiveStep('contact')}
+                            disabled={!selectedGroup}
+                          >
+                            Далее
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="booking-groups-list">
+                      {availableSlots.map(slot => (
+                        <button
+                          type="button"
+                          key={slot.id}
+                          className={`booking-group-btn${selectedGroup === slot.id ? ' active' : ''} ${slot.spots === 0 ? 'disabled' : ''}`}
+                          onClick={() => slot.spots > 0 && handleTimeSelect(slot.id)}
+                          disabled={slot.spots === 0}
+                        >
+                          <div className="booking-group-info">
+                            <span className="booking-group-time">{slot.time}</span>
+                            <span className="booking-group-label">
+                              {selectedTourType?.label} экскурсия
+                            </span>
+                          </div>
+                          <span className="booking-group-spots">
+                            {slot.spots === 0 ? 'Нет мест' : `${slot.spots}/${slot.maxSpots}`}
+                          </span>
+                        </button>
+                      ))}
                     </div>
                   </div>
-                </div>
+                ) : null}
+              </div>
 
-                <div className="booking-contact">
-                  <h3 className="booking-section-title">Контактные данные</h3>
-                  <div className="booking-contact-grid">
-                    <div className="booking-input-group">
-                      <label htmlFor="name">Ваше имя</label>
+              {/* Right Column - Visible on desktop, conditional on mobile */}
+              <div className={`booking-right ${isMobile() && activeStep !== 'date' && activeStep !== 'contact' ? 'mobile-hidden' : ''}`}>
+                
+                {/* Date Section */}
+                {(isMobile() && activeStep === 'date') || !isMobile() ? (
+                  <div className="booking-date">
+                    <div className="booking-section-header">
+                      <h3 className="booking-section-title">Выберите дату</h3>
+                      {isMobile() && (
+                        <div className="mobile-nav-buttons">
+                          <button 
+                            type="button" 
+                            className="mobile-back-btn"
+                            onClick={() => setActiveStep('type')}
+                          >
+                            Назад
+                          </button>
+                          <button 
+                            type="button" 
+                            className="mobile-next-btn"
+                            onClick={() => setActiveStep('time')}
+                            disabled={!date}
+                          >
+                            Далее
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="calendar">
+                      <div className="calendar-header">
+                        <button 
+                          type="button"
+                          className="calendar-nav-btn"
+                          onClick={() => {
+                            const newDate = new Date(currentMonth)
+                            newDate.setMonth(newDate.getMonth() - 1)
+                            setCurrentMonth(newDate)
+                          }}
+                        >
+                          ←
+                        </button>
+                        <span className="calendar-month">
+                          {new Date(currentMonth).toLocaleString('ru', { month: 'long', year: 'numeric' })}
+                        </span>
+                        <button 
+                          type="button"
+                          className="calendar-nav-btn"
+                          onClick={() => {
+                            const newDate = new Date(currentMonth)
+                            newDate.setMonth(newDate.getMonth() + 1)
+                            setCurrentMonth(newDate)
+                          }}
+                        >
+                          →
+                        </button>
+                      </div>
+                      <div className="calendar-weekdays">
+                        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => (
+                          <div key={day} className="calendar-weekday">{day}</div>
+                        ))}
+                      </div>
+                      <div className="calendar-days">
+                        {getDaysInMonth(currentMonth).map((day, index) => {
+                          const isSelected = day && date && day.toISOString().split('T')[0] === date
+                          const isDisabled = day && (
+                            day < new Date(new Date().setHours(0,0,0,0)) || 
+                            isWeekend(day) || 
+                            !isAvailableDay(day)
+                          )
+                          
+                          return (
+                            <button
+                              key={day ? day.toISOString() : `empty-${index}`}
+                              type="button"
+                              className={`calendar-day ${
+                                !day ? 'empty' : ''
+                              } ${isSelected ? 'selected' : ''
+                              } ${isDisabled ? 'disabled' : ''
+                              }`}
+                              onClick={() => day && !isDisabled && handleDateChange(day)}
+                              disabled={!day || isDisabled}
+                            >
+                              {day ? day.getDate() : ''}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* Contact Section */}
+                {(isMobile() && activeStep === 'contact') || !isMobile() ? (
+                  <div className="booking-contact">
+                    <div className="booking-section-header">
+                      <h3 className="booking-section-title">Контактные данные</h3>
+                      {isMobile() && (
+                        <button 
+                          type="button" 
+                          className="mobile-back-btn"
+                          onClick={() => setActiveStep('time')}
+                        >
+                          Назад
+                        </button>
+                      )}
+                    </div>
+                    <div className="booking-contact-grid">
+                      <div className="booking-input-group">
+                        <label htmlFor="name">Ваше имя</label>
+                        <input
+                          id="name"
+                          type="text"
+                          placeholder="Иван Иванов"
+                          value={name}
+                          onChange={e => setName(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="booking-input-group">
+                        <label htmlFor="email">Email</label>
+                        <input
+                          id="email"
+                          type="email"
+                          placeholder="example@mail.ru"
+                          value={email}
+                          onChange={e => setEmail(e.target.value)}
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="booking-agree">
                       <input
-                        id="name"
-                        type="text"
-                        placeholder="Иван Иванов"
-                        value={name}
-                        onChange={e => setName(e.target.value)}
+                        type="checkbox"
+                        id="agree"
+                        checked={agree}
+                        onChange={e => setAgree(e.target.checked)}
                         required
                       />
+                      <label htmlFor="agree">
+                        Согласен на обработку персональных данных
+                      </label>
                     </div>
-                    <div className="booking-input-group">
-                      <label htmlFor="email">Email</label>
-                      <input
-                        id="email"
-                        type="email"
-                        placeholder="example@mail.ru"
-                        value={email}
-                        onChange={e => setEmail(e.target.value)}
-                        required
-                      />
-                    </div>
-                  </div>
 
-                  <div className="booking-agree">
-                    <input
-                      type="checkbox"
-                      id="agree"
-                      checked={agree}
-                      onChange={e => setAgree(e.target.checked)}
-                      required
-                    />
-                    <label htmlFor="agree">
-                      Согласен на обработку персональных данных
-                    </label>
+                    <Button 
+                      type="submit" 
+                      variant="primary" 
+                      size="large" 
+                      className="booking-submit-btn"
+                    >
+                      Записаться на экскурсию
+                    </Button>
                   </div>
-                </div>
-
-                <Button 
-                  type="submit" 
-                  variant="primary" 
-                  size="large" 
-                  className="booking-submit-btn"
-                >
-                  Записаться на экскурсию
-                </Button>
+                ) : null}
               </div>
             </div>
           </form>
