@@ -15,7 +15,7 @@ const Header = () => {
       <div className="container">
         <div className="logo">
           <div className="logo-icon">
-            <img className="logo-flower" src='src/assets/botSadLogo.png' />
+            <img className="logo-flower" src='/botSadLogo.png' />
           </div>
           <span className="logo-text">БОТАНИЧЕСКИЙ САД ПГНИУ</span>
         </div>

@@ -19,7 +19,7 @@ const Contacts = () => {
         </div>
         
         <div className="copyright">
-          <p>© 2025</p>
+          {/* <p>© 2025</p> */}
         </div>
       </Container>
     </section>

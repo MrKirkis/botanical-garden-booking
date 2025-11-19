@@ -4,8 +4,8 @@ const SocialLinks = () => {
   const handleSocialClick = (platform) => {
     const urls = {
       'mail': 'mailto:botgard@psu.ru',
-      'vk': 'https://vk.com/botgard_psu',
-      'telegram': 'https://t.me/botgard_psu'
+      'vk': 'https://vk.com/botsad_perm',
+      'telegram': 'https://t.me/botgard_perm'
     }
     if (urls[platform]) {
       window.open(urls[platform], '_blank')
@@ -19,7 +19,7 @@ const SocialLinks = () => {
       aria-label="Mail.ru"
       onClick={() => handleSocialClick('mail')}
     >
-      <img src='src/assets/gmailLogo.png' alt="Mail.ru" />
+      <img src='/gmailLogo.png' alt="Mail.ru" />
     </button>
     
     <button 
@@ -27,7 +27,7 @@ const SocialLinks = () => {
       aria-label="ВКонтакте"
       onClick={() => handleSocialClick('vk')}
     >
-      <img src='src/assets/vkLogo.png' alt="ВКонтакте" />
+      <img src='/vkLogo.png' alt="ВКонтакте" />
     </button>
     
     <button 
@@ -35,7 +35,7 @@ const SocialLinks = () => {
       aria-label="Telegram"
       onClick={() => handleSocialClick('telegram')}
     >
-      <img src='src/assets/tgLogo.png' alt="Telegram" />
+      <img src='/tgLogo.png' alt="Telegram" />
     </button>
   </div>
  )

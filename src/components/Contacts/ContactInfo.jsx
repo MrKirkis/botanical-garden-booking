@@ -6,13 +6,12 @@ const ContactInfo = () => {
     <div className="contacts-info">
       <div className="contact-item">
         <h3>Время работы</h3>
-        <p>пн-пт с 8:30 до 17:30</p>
-        <p>обед с 12:00 до 13:00</p>
+        <p>пн-пт с 10:00 до 16:00</p>
       </div>
       
       <div className="contact-item">
         <h3>Адрес</h3>
-        <p>улица Генкеля, Пермь</p>
+        <p>ул. Букирева 15, г. Пермь</p>
       </div>
       
       <div className="contact-item">
@@ -22,10 +21,10 @@ const ContactInfo = () => {
       
       <div className="contact-item">
         <h3>Телефоны</h3>
-        <p>+7 (342) 239-61-20</p>
-        <p>+7 (342) 239-61-21</p>
-        <p>+7 (342) 239-61-22</p>
-        <p>+7 (342) 239-61-23</p>
+        <p>+7 (342) 239-65-71</p>
+        <p>+7 (342) 239-61-59</p>
+        <p>+7 (342) 239-63-46</p>
+        <p>+7 (342) 239-65-71</p>
       </div>
       
       <SocialLinks />
