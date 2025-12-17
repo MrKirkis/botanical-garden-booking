@@ -19,7 +19,12 @@ const Contacts = () => {
         </div>
         
         <div className="copyright">
-          {/* <p>© 2025</p> */}
+          <p>© 2025</p>
+        </div>
+        
+        {/* Добавляем пометку об учебном проекте */}
+        <div className="study-notice">
+          <p>Учебный проект студентов ПГНИУ • Демонстрационный сайт</p>
         </div>
       </Container>
     </section>

@@ -3,6 +3,7 @@
   background: #2D4A2D;
   color: white;
   padding: 5rem 0 2rem;
+  position: relative;
 }
 
 .section-title {
@@ -49,6 +50,23 @@
   text-align: left;
   color: rgba(255, 255, 255, 0.6);
   font-size: 14px;
+  margin-bottom: 0.5rem;
+}
+
+/* Стили для пометки об учебном проекте */
+.study-notice {
+  text-align: left;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 12px;
+  line-height: 1.4;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.study-notice p {
+  margin: 0;
+  font-style: italic;
+  letter-spacing: 0.3px;
 }
 
 @media (max-width: 768px) {
@@ -60,4 +78,20 @@
   .contacts-map {
     height: 200px;
   }
+  
+  .study-notice {
+    font-size: 11px;
+    text-align: center;
+  }
+}
+
+/* Анимация для легкого мерцания (опционально) */
+@keyframes subtle-pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 0.4; }
+}
+
+.study-notice:hover {
+  opacity: 0.7;
+  transition: opacity 0.3s ease;
 }
