@@ -1,16 +1,43 @@
-# React + Vite
+# DesktopSad Monorepo
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Монорепозиторий проекта с разделением на клиент, админку и API.
 
-Currently, two official plugins are available:
+## Пакеты
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- `apps/web` — клиентское приложение (React + Vite), порт `5173`
+- `apps/admin` — админ-панель (React + Vite), порт `5174`
+- `apps/api` — серверная часть (Nest.js + Prisma + PostgreSQL), порт `3000`
 
-## React Compiler
+## Быстрый старт
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Установите зависимости: `npm install`
+2. Создайте `apps/api/.env` из `apps/api/.env.example`
+3. Поднимите PostgreSQL: `docker compose up -d postgres`
+4. Инициализируйте БД:
+   - `npm run db:generate --workspace @desktopsad/api`
+   - `npm run db:migrate --workspace @desktopsad/api -- --name init`
+   - `npm run db:seed --workspace @desktopsad/api`
+5. Запуск всех приложений: `npm run dev`
 
-## Expanding the ESLint configuration
+## URL
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- Клиент: `http://localhost:5173`
+- Админка: `http://localhost:5174`
+- API health: `http://localhost:3000/api/health`
+
+## Тестовый админ (создается сидом)
+
+- Email: `admin@desktopsad.local`
+- Password: `admin12345`
+
+## Ключевые API
+
+- `POST /api/auth/login`
+- `GET /api/tours`
+- `GET /api/slots?date=YYYY-MM-DD&tourTypeId=1`
+- `POST /api/bookings`
+- `GET /api/admin/me`
+- `GET /api/admin/bookings?status=&date=YYYY-MM-DD`
+- `PATCH /api/admin/bookings/:id`
+- `GET /api/admin/schedules?date=YYYY-MM-DD`
+- `PATCH /api/admin/schedules/:id`
