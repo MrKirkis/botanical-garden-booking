@@ -23,6 +23,7 @@ import {
   SlotCandidatesQueryDto,
   UpdateScheduleDto,
 } from './dto/schedules.dto'
+import { DeleteDayQueryDto } from './dto/day-management.dto'
 import {
   addDays,
   dateKeyLocal,
@@ -98,6 +99,49 @@ export class AdminSchedulesController {
     })
 
     return { item }
+  }
+
+  @Delete('by-date')
+  async deleteByDate(@Query() query: DeleteDayQueryDto) {
+    const removeBlocks = query.removeBlocks ?? true
+    const range = dayRangeLocal(query.date)
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const schedules = await tx.tourSchedule.findMany({
+        where: { date: { gte: range.start, lte: range.end } },
+        select: { id: true },
+      })
+      const scheduleIds = schedules.map((row) => row.id)
+
+      let canceledBookingsCount = 0
+      if (scheduleIds.length > 0) {
+        const canceled = await tx.booking.updateMany({
+          where: {
+            scheduleId: { in: scheduleIds },
+            status: { in: ['PENDING', 'CONFIRMED'] },
+          },
+          data: { status: 'CANCELED' },
+        })
+        canceledBookingsCount = canceled.count
+      }
+
+      const deletedSchedules = await tx.tourSchedule.deleteMany({
+        where: { date: { gte: range.start, lte: range.end } },
+      })
+
+      const deletedDateBlocks = removeBlocks
+        ? await tx.dateBlock.deleteMany({ where: { date: { gte: range.start, lte: range.end } } })
+        : { count: 0 }
+
+      return {
+        date: query.date,
+        deletedSchedulesCount: deletedSchedules.count,
+        canceledBookingsCount,
+        deletedDateBlocksCount: deletedDateBlocks.count,
+      }
+    })
+
+    return result
   }
 
   @Delete(':id')

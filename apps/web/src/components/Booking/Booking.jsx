@@ -7,7 +7,6 @@ import { api } from '../../utils/api'
 import './Booking.css'
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
-const ALLOWED_TOUR_NAMES = ['В составе сборной группы', 'Вечерние экскурсии']
 const BOOKING_COOKIE = 'desktopsad_booking'
 
 const formatLocalDate = (value) => {
@@ -155,8 +154,7 @@ const Booking = () => {
       .then((response) => {
         if (!active) return
 
-        const allowedNames = new Set(ALLOWED_TOUR_NAMES)
-        const items = (response.items || []).filter((tour) => allowedNames.has(tour.name))
+        const items = response.items || []
 
         setTourTypes(items)
         setSelectedType((current) => (current && items.some((tour) => tour.id === current) ? current : items[0]?.id ?? null))

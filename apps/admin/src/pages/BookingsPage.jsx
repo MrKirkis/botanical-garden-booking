@@ -79,7 +79,6 @@ export default function BookingsPage() {
   const filteredItems = useMemo(() => {
     const term = search.trim().toLowerCase()
     if (!term) return items
-
     return items.filter((item) => {
       const fields = [item.fullName, item.phone, item.id, item.schedule?.tourType?.name]
       return fields.some((value) => String(value || '').toLowerCase().includes(term))
@@ -180,7 +179,9 @@ export default function BookingsPage() {
           </div>
           <div className="top-nav">
             <Link to="/bookings" className="active">Брони</Link>
+            <Link to="/day-management">Управление днями</Link>
             <Link to="/schedules">Слоты</Link>
+            <Link to="/tour-types">Типы экскурсий</Link>
             <button type="button" className="btn" onClick={load}>Обновить</button>
             <button type="button" className="btn" onClick={logout}>Выход</button>
           </div>

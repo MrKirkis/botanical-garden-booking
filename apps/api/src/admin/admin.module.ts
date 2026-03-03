@@ -4,6 +4,7 @@ import { AdminBookingsController } from './admin-bookings.controller'
 import { AdminSchedulesController, AdminSlotCandidatesController } from './admin-schedules.controller'
 import { AdminDateBlocksController } from './admin-date-blocks.controller'
 import { AdminController } from './admin.controller'
+import { AdminTourTypesController } from './admin-tour-types.controller'
 
 @Module({
   imports: [AuthModule],
@@ -13,6 +14,7 @@ import { AdminController } from './admin.controller'
     AdminSchedulesController,
     AdminSlotCandidatesController,
     AdminDateBlocksController,
+    AdminTourTypesController,
   ],
 })
 export class AdminModule {}
