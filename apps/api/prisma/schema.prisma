@@ -45,6 +45,7 @@ model TourType {
   maxPeople   Int
   isActive    Boolean        @default(true)
   schedules   TourSchedule[]
+  dateBlocks  DateBlock[]
 }
 
 model TourSchedule {
@@ -69,8 +70,8 @@ model TourSchedule {
 model Booking {
   id             String         @id @default(cuid())
   fullName       String
-  email          String
-  phone          String?
+  email          String?
+  phone          String
   participants   Int
   concessionType ConcessionType @default(NONE)
   visitType      VisitType      @default(STANDARD)
@@ -83,6 +84,22 @@ model Booking {
   schedule   TourSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
 
   @@index([scheduleId, status])
-  @@index([email])
+  @@index([phone])
+}
+
+model DateBlock {
+  id        String   @id @default(cuid())
+  date      DateTime
+  reason    String?  @db.VarChar(300)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tourTypeId Int?
+  tourType   TourType? @relation(fields: [tourTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([date, tourTypeId])
+  @@index([date])
+  @@index([tourTypeId])
 }
 

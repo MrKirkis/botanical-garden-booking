@@ -7,8 +7,10 @@ export class ToursController {
 
   @Get()
   async getTours() {
+    const allowedNames = ['В составе сборной группы', 'Вечерние экскурсии']
+
     const items = await this.prisma.tourType.findMany({
-      where: { isActive: true },
+      where: { isActive: true, name: { in: allowedNames } },
       orderBy: { id: 'asc' },
       select: { id: true, name: true, description: true, maxPeople: true },
     })

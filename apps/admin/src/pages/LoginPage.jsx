@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { setToken } from '../lib/auth'
 
@@ -22,7 +22,7 @@ export default function LoginPage() {
       })
 
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Login failed')
+      if (!response.ok) throw new Error(data.error || 'Ошибка входа')
 
       setToken(data.accessToken)
       navigate('/bookings')

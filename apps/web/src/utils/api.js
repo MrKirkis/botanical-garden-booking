@@ -30,6 +30,9 @@ export const api = {
   getTours() {
     return request('/tours')
   },
+  getAvailableDates({ month, tourTypeId }) {
+    return request(`/slots/available-dates?month=${month}&tourTypeId=${tourTypeId}`)
+  },
   getSlots({ date, tourTypeId }) {
     return request(`/slots?date=${date}&tourTypeId=${tourTypeId}`)
   },

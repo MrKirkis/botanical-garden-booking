@@ -12,7 +12,7 @@ async function bootstrap() {
       process.env.CORS_ORIGIN || 'http://localhost:5173',
       process.env.ADMIN_ORIGIN || 'http://localhost:5174',
     ],
-    methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 

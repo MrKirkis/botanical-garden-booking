@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Controller, NotFoundException, Post, Body } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { Type } from 'class-transformer'
-import { IsEmail, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator'
+import { IsEmail, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator'
+import { dateKeyLocal, dayRangeLocal } from '../common/date-utils'
 
 class CreateBookingDto {
   @IsString()
@@ -13,13 +14,15 @@ class CreateBookingDto {
   @MaxLength(120)
   fullName!: string
 
-  @IsEmail()
-  email!: string
-
   @IsOptional()
+  @IsEmail()
+  email?: string
+
   @IsString()
-  @MaxLength(30)
-  phone?: string | null
+  @MinLength(7)
+  @MaxLength(20)
+  @Matches(/^[+\d][\d\s\-()]{6,19}$/)
+  phone!: string
 
   @IsOptional()
   @Type(() => Number)
@@ -60,18 +63,31 @@ export class BookingsController {
   async createBooking(@Body() body: CreateBookingDto) {
     const scheduleId = String(body?.scheduleId ?? '').trim()
     const fullName = String(body?.fullName ?? '').trim()
-    const email = String(body?.email ?? '').trim()
+    const email = body?.email ? String(body.email).trim() : null
+    const phone = String(body?.phone ?? '').trim()
     const participants = Number(body?.participants ?? 1)
     const concessionType = (body?.concessionType ?? 'NONE') as 'NONE' | 'STUDENT' | 'SENIOR'
     const visitType = (body?.visitType ?? 'STANDARD') as 'STANDARD' | 'PRIVATE'
 
-    if (!scheduleId || !fullName || !email || !Number.isInteger(participants) || participants < 1 || participants > 500) {
+    if (!scheduleId || !fullName || !phone || !Number.isInteger(participants) || participants < 1 || participants > 500) {
       throw new BadRequestException('Invalid payload')
     }
 
-    const booking = await this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const schedule = await tx.tourSchedule.findUnique({ where: { id: scheduleId } })
       if (!schedule) throw new NotFoundException('Slot not found')
+
+      const dayKey = dateKeyLocal(schedule.date)
+      const range = dayRangeLocal(dayKey)
+      const block = await tx.dateBlock.findFirst({
+        where: {
+          isActive: true,
+          date: { gte: range.start, lte: range.end },
+          OR: [{ tourTypeId: null }, { tourTypeId: schedule.tourTypeId }],
+        },
+        select: { id: true },
+      })
+      if (block) throw new ConflictException('Date is blocked')
 
       const freeSpots = schedule.capacity - schedule.bookedCount
       if (freeSpots < participants) throw new ConflictException('No available slots')
@@ -89,7 +105,7 @@ export class BookingsController {
           scheduleId,
           fullName,
           email,
-          phone: body?.phone ?? null,
+          phone,
           participants,
           concessionType,
           visitType,
@@ -103,9 +119,30 @@ export class BookingsController {
         data: { bookedCount: { increment: participants } },
       })
 
-      return created
+      const scheduleWithType = await tx.tourSchedule.findUnique({
+        where: { id: scheduleId },
+        include: { tourType: true },
+      })
+
+      if (!scheduleWithType) throw new NotFoundException('Slot not found')
+
+      return {
+        booking: created,
+        schedule: scheduleWithType,
+      }
     })
 
-    return { item: booking }
+    return {
+      item: result.booking,
+      bookingId: result.booking.id,
+      schedule: {
+        date: result.schedule.date,
+        startTime: result.schedule.startTime,
+      },
+      tourType: {
+        id: result.schedule.tourType.id,
+        name: result.schedule.tourType.name,
+      },
+    }
   }
 }

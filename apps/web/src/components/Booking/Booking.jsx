@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useState } from 'react'
 import Container from '../shared/Container'
 import Button from '../shared/Button'
 import Card from '../shared/Card'
+import BookingSuccessPage from '../../pages/BookingSuccessPage'
 import { api } from '../../utils/api'
 import './Booking.css'
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+const ALLOWED_TOUR_NAMES = ['В составе сборной группы', 'Вечерние экскурсии']
+const BOOKING_COOKIE = 'desktopsad_booking'
 
 const formatLocalDate = (value) => {
   const year = value.getFullYear()
@@ -14,9 +17,10 @@ const formatLocalDate = (value) => {
   return `${year}-${month}-${day}`
 }
 
-const isWeekend = (date) => {
-  const day = date.getDay()
-  return day === 0 || day === 6
+const formatMonth = (value) => {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  return `${year}-${month}`
 }
 
 const getDaysInMonth = (date) => {
@@ -34,6 +38,67 @@ const getDaysInMonth = (date) => {
   return days
 }
 
+const normalizePhone = (value) => value.replace(/[^\d+]/g, '')
+
+const parseEventDateTime = (dateValue, timeValue) => {
+  let year
+  let month
+  let day
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateValue || '')) {
+    [year, month, day] = dateValue.split('-').map(Number)
+  } else {
+    const parsedDate = new Date(dateValue || '')
+    if (Number.isNaN(parsedDate.getTime())) return null
+    year = parsedDate.getFullYear()
+    month = parsedDate.getMonth() + 1
+    day = parsedDate.getDate()
+  }
+
+  const [hoursRaw, minutesRaw] = String(timeValue || '00:00').split(':')
+  const hours = Number(hoursRaw)
+  const minutes = Number(minutesRaw)
+
+  const eventDate = new Date(year, month - 1, day, Number.isFinite(hours) ? hours : 0, Number.isFinite(minutes) ? minutes : 0, 0, 0)
+  if (Number.isNaN(eventDate.getTime())) return null
+
+  return eventDate
+}
+
+const clearBookingCookie = () => {
+  document.cookie = `${BOOKING_COOKIE}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`
+}
+
+const setBookingCookie = (booking) => {
+  if (!booking?.expiresAt) return
+  const expiresAt = new Date(booking.expiresAt)
+  if (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()) return
+
+  const encoded = encodeURIComponent(JSON.stringify(booking))
+  document.cookie = `${BOOKING_COOKIE}=${encoded}; expires=${expiresAt.toUTCString()}; path=/; SameSite=Lax`
+}
+
+const getBookingFromCookie = () => {
+  const chunk = document.cookie
+    .split('; ')
+    .find((part) => part.startsWith(`${BOOKING_COOKIE}=`))
+
+  if (!chunk) return null
+
+  try {
+    const parsed = JSON.parse(decodeURIComponent(chunk.slice(BOOKING_COOKIE.length + 1)))
+    const expiresAtMs = new Date(parsed?.expiresAt || '').getTime()
+    if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) {
+      clearBookingCookie()
+      return null
+    }
+    return parsed
+  } catch {
+    clearBookingCookie()
+    return null
+  }
+}
+
 const Booking = () => {
   const [tourTypes, setTourTypes] = useState([])
   const [selectedType, setSelectedType] = useState(null)
@@ -42,25 +107,59 @@ const Booking = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date())
 
   const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
   const [agree, setAgree] = useState(false)
 
   const [slots, setSlots] = useState([])
+  const [availableDates, setAvailableDates] = useState([])
   const [loadingTours, setLoadingTours] = useState(false)
+  const [loadingDates, setLoadingDates] = useState(false)
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [successBooking, setSuccessBooking] = useState(null)
 
   useEffect(() => {
+    const storedBooking = getBookingFromCookie()
+    if (storedBooking) setSuccessBooking(storedBooking)
+  }, [])
+
+  useEffect(() => {
+    if (!successBooking?.expiresAt) return undefined
+
+    const expiresMs = new Date(successBooking.expiresAt).getTime()
+    if (!Number.isFinite(expiresMs)) return undefined
+
+    const timeoutMs = expiresMs - Date.now()
+    if (timeoutMs <= 0) {
+      setSuccessBooking(null)
+      clearBookingCookie()
+      return undefined
+    }
+
+    const timeoutId = setTimeout(() => {
+      setSuccessBooking(null)
+      clearBookingCookie()
+    }, timeoutMs)
+
+    return () => clearTimeout(timeoutId)
+  }, [successBooking])
+
+  useEffect(() => {
+    if (successBooking) return
+
     let active = true
     setLoadingTours(true)
 
     api.getTours()
       .then((response) => {
         if (!active) return
-        const items = response.items || []
+
+        const allowedNames = new Set(ALLOWED_TOUR_NAMES)
+        const items = (response.items || []).filter((tour) => allowedNames.has(tour.name))
+
         setTourTypes(items)
-        setSelectedType((current) => current ?? items[0]?.id ?? null)
+        setSelectedType((current) => (current && items.some((tour) => tour.id === current) ? current : items[0]?.id ?? null))
       })
       .catch(() => {
         if (!active) return
@@ -73,10 +172,42 @@ const Booking = () => {
     return () => {
       active = false
     }
-  }, [])
+  }, [successBooking])
+
+  const loadAvailableDates = useCallback(async () => {
+    if (!selectedType || successBooking) {
+      setAvailableDates([])
+      return
+    }
+
+    setLoadingDates(true)
+
+    try {
+      const response = await api.getAvailableDates({
+        tourTypeId: selectedType,
+        month: formatMonth(currentMonth),
+      })
+
+      const items = response.items || []
+      setAvailableDates(items)
+
+      if (date && !items.includes(date)) {
+        setDate('')
+        setSelectedSlotId(null)
+      }
+    } catch {
+      setError('Не удалось загрузить доступные даты')
+    } finally {
+      setLoadingDates(false)
+    }
+  }, [selectedType, currentMonth, date, successBooking])
+
+  useEffect(() => {
+    loadAvailableDates()
+  }, [loadAvailableDates])
 
   const loadSlots = useCallback(async () => {
-    if (!date || !selectedType) {
+    if (!date || !selectedType || successBooking) {
       setSlots([])
       return
     }
@@ -91,31 +222,29 @@ const Booking = () => {
     } finally {
       setLoadingSlots(false)
     }
-  }, [date, selectedType])
+  }, [date, selectedType, successBooking])
 
   useEffect(() => {
     loadSlots()
   }, [loadSlots])
-
-  useEffect(() => {
-    if (!date || !selectedType) return undefined
-
-    const timer = window.setInterval(() => {
-      loadSlots()
-    }, 15000)
-
-    return () => window.clearInterval(timer)
-  }, [date, selectedType, loadSlots])
 
   const selectedTourType = useMemo(
     () => tourTypes.find((tour) => tour.id === selectedType),
     [tourTypes, selectedType],
   )
 
+  const availableDatesSet = useMemo(() => new Set(availableDates), [availableDates])
+
   const handleDateChange = (day) => {
-    setDate(formatLocalDate(day))
+    const formatted = formatLocalDate(day)
+    setDate(formatted)
     setSelectedSlotId(null)
     setError('')
+  }
+
+  const resetBookingState = () => {
+    setSuccessBooking(null)
+    clearBookingCookie()
   }
 
   const handleSubmit = async (event) => {
@@ -130,21 +259,29 @@ const Booking = () => {
     setError('')
 
     try {
-      await api.createBooking({
+      const response = await api.createBooking({
         scheduleId: String(selectedSlotId),
         fullName: name.trim(),
-        email: email.trim(),
+        phone: normalizePhone(phone),
         participants: 1,
         concessionType: 'NONE',
         visitType: 'STANDARD',
       })
 
-      setName('')
-      setEmail('')
-      setAgree(false)
-      setSelectedSlotId(null)
-      await loadSlots()
-      alert('Бронирование отправлено!')
+      const successDate = response?.schedule?.date || date
+      const successTime = response?.schedule?.startTime || slots.find((slot) => slot.scheduleId === selectedSlotId)?.time || '00:00'
+      const eventDate = parseEventDateTime(successDate, successTime)
+
+      const nextSuccess = {
+        bookingId: response?.bookingId || '',
+        date: successDate,
+        time: successTime,
+        tourType: response?.tourType?.name || selectedTourType?.name || '',
+        expiresAt: eventDate ? eventDate.toISOString() : null,
+      }
+
+      setSuccessBooking(nextSuccess)
+      setBookingCookie(nextSuccess)
     } catch (submitError) {
       setError(submitError.message || 'Не удалось создать бронирование')
     } finally {
@@ -152,12 +289,16 @@ const Booking = () => {
     }
   }
 
+  if (successBooking) {
+    return <BookingSuccessPage booking={successBooking} onReset={resetBookingState} />
+  }
+
   return (
     <section id="booking" className="booking">
       <Container>
         <div className="booking-header">
           <h2 className="section-title">Запись на экскурсию</h2>
-          <p className="booking-subtitle">Выберите вид экскурсии, дату, слот и оставьте контакты</p>
+          <p className="booking-subtitle">Выберите вид экскурсии, дату, время и оставьте контакты</p>
         </div>
 
         <Card className="booking-card">
@@ -167,7 +308,7 @@ const Booking = () => {
                 <div className="booking-types">
                   <h3 className="booking-section-title">Вид экскурсии</h3>
                   <div className="booking-types-list">
-                    {loadingTours && <p>Загрузка видов экскурсии...</p>}
+                    {loadingTours && <p>Загрузка видов экскурсий...</p>}
                     {!loadingTours && tourTypes.map((type) => (
                       <button
                         type="button"
@@ -176,6 +317,8 @@ const Booking = () => {
                         onClick={() => {
                           setSelectedType(type.id)
                           setSelectedSlotId(null)
+                          setDate('')
+                          setSlots([])
                           setError('')
                         }}
                       >
@@ -245,13 +388,15 @@ const Booking = () => {
                       ))}
                     </div>
 
+                    {loadingDates && <p style={{ margin: '0.75rem 0' }}>Обновляем доступные даты...</p>}
+
                     <div className="calendar-days">
                       {getDaysInMonth(currentMonth).map((day, index) => {
-                        const isSelected = day && date && formatLocalDate(day) === date
-                        const isDisabled = day && (
-                          day < new Date(new Date().setHours(0, 0, 0, 0)) ||
-                          isWeekend(day)
-                        )
+                        const dayValue = day ? formatLocalDate(day) : ''
+                        const isSelected = day && date && dayValue === date
+                        const isPast = day && day < new Date(new Date().setHours(0, 0, 0, 0))
+                        const isAllowed = day && availableDatesSet.has(dayValue)
+                        const isDisabled = day && (isPast || !isAllowed)
 
                         return (
                           <button
@@ -286,13 +431,13 @@ const Booking = () => {
                     </div>
 
                     <div className="booking-input-group">
-                      <label htmlFor="email">Email</label>
+                      <label htmlFor="phone">Телефон</label>
                       <input
-                        id="email"
-                        type="email"
-                        placeholder="example@mail.ru"
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
+                        id="phone"
+                        type="tel"
+                        placeholder="+7 900 000-00-00"
+                        value={phone}
+                        onChange={(event) => setPhone(event.target.value)}
                         required
                       />
                     </div>
@@ -316,7 +461,7 @@ const Booking = () => {
                     variant="primary"
                     size="large"
                     className="booking-submit-btn"
-                    disabled={submitting || !selectedSlotId}
+                    disabled={submitting || !selectedSlotId || !agree}
                   >
                     {submitting ? 'Отправка...' : 'Записаться на экскурсию'}
                   </Button>

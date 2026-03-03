@@ -1,41 +1,43 @@
 # DesktopSad Monorepo
 
-Монорепозиторий проекта с разделением на клиент, админку и API.
+РњРѕРЅРѕСЂРµРїРѕР·РёС‚РѕСЂРёР№ РїСЂРѕРµРєС‚Р° СЃ СЂР°Р·РґРµР»РµРЅРёРµРј РЅР° РєР»РёРµРЅС‚, Р°РґРјРёРЅРєСѓ Рё API.
 
-## Пакеты
+## РџР°РєРµС‚С‹
 
-- `apps/web` — клиентское приложение (React + Vite), порт `5173`
-- `apps/admin` — админ-панель (React + Vite), порт `5174`
-- `apps/api` — серверная часть (Nest.js + Prisma + PostgreSQL), порт `3000`
+- `apps/web` вЂ” РєР»РёРµРЅС‚СЃРєРѕРµ РїСЂРёР»РѕР¶РµРЅРёРµ (React + Vite), РїРѕСЂС‚ `5173`
+- `apps/admin` вЂ” Р°РґРјРёРЅ-РїР°РЅРµР»СЊ (React + Vite), РїРѕСЂС‚ `5174`
+- `apps/api` вЂ” СЃРµСЂРІРµСЂРЅР°СЏ С‡Р°СЃС‚СЊ (Nest.js + Prisma + PostgreSQL), РїРѕСЂС‚ `3000`
 
-## Быстрый старт
+## Р‘С‹СЃС‚СЂС‹Р№ СЃС‚Р°СЂС‚
 
-1. Установите зависимости: `npm install`
-2. Создайте `apps/api/.env` из `apps/api/.env.example`
-3. Поднимите PostgreSQL: `docker compose up -d postgres`
-4. Инициализируйте БД:
+1. РЈСЃС‚Р°РЅРѕРІРёС‚Рµ Р·Р°РІРёСЃРёРјРѕСЃС‚Рё: `npm install`
+2. РЎРѕР·РґР°Р№С‚Рµ `apps/api/.env` РёР· `apps/api/.env.example`
+3. РџРѕРґРЅРёРјРёС‚Рµ PostgreSQL: `docker compose up -d postgres`
+4. РРЅРёС†РёР°Р»РёР·РёСЂСѓР№С‚Рµ Р‘Р”:
    - `npm run db:generate --workspace @desktopsad/api`
    - `npm run db:migrate --workspace @desktopsad/api -- --name init`
    - `npm run db:seed --workspace @desktopsad/api`
-5. Запуск всех приложений: `npm run dev`
+5. Р—Р°РїСѓСЃРє РІСЃРµС… РїСЂРёР»РѕР¶РµРЅРёР№: `npm run dev`
 
 ## URL
 
-- Клиент: `http://localhost:5173`
-- Админка: `http://localhost:5174`
+- РљР»РёРµРЅС‚: `http://localhost:5173`
+- РђРґРјРёРЅРєР°: `http://localhost:5174`
 - API health: `http://localhost:3000/api/health`
+- РЎС‚СЂР°РЅРёС†Р° СѓСЃРїРµС…Р° Р·Р°РїРёСЃРё: `http://localhost:5173/booking-success`
 
-## Тестовый админ (создается сидом)
+## РўРµСЃС‚РѕРІС‹Р№ Р°РґРјРёРЅ (СЃРѕР·РґР°РµС‚СЃСЏ СЃРёРґРѕРј)
 
 - Email: `admin@desktopsad.local`
 - Password: `admin12345`
 
-## Ключевые API
+## РљР»СЋС‡РµРІС‹Рµ API
 
 - `POST /api/auth/login`
 - `GET /api/tours`
+- `GET /api/slots/available-dates?tourTypeId=...&month=YYYY-MM`
 - `GET /api/slots?date=YYYY-MM-DD&tourTypeId=1`
-- `POST /api/bookings`
+- `POST /api/bookings` (phone required, email optional)
 - `GET /api/admin/me`
 - `GET /api/admin/bookings?status=&date=YYYY-MM-DD`
 - `PATCH /api/admin/bookings/:id`
