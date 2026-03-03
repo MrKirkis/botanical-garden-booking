@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { authFetch, clearToken } from '../lib/auth'
+import PageHeader from '../components/admin/PageHeader'
+import KpiCards from '../components/admin/KpiCards'
+import CardSection from '../components/admin/CardSection'
+import InlineAlert from '../components/admin/InlineAlert'
+import ConfirmDialog from '../components/admin/ConfirmDialog'
+import DatePickerField from '../components/admin/DatePickerField'
 
 const STATUS_LIST = ['', 'PENDING', 'CONFIRMED', 'CANCELED']
 const STATUS_LABEL = {
@@ -40,8 +46,10 @@ export default function BookingsPage() {
   const [editing, setEditing] = useState(false)
   const [candidateSlots, setCandidateSlots] = useState([])
   const [loadingCandidates, setLoadingCandidates] = useState(false)
+  const [confirmState, setConfirmState] = useState({ open: false, title: '', message: '', onConfirm: null, danger: false, confirmLabel: 'Подтвердить' })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -85,10 +93,15 @@ export default function BookingsPage() {
     })
   }, [items, search])
 
-  const stats = useMemo(() => {
+  const kpiItems = useMemo(() => {
     const base = { total: items.length, PENDING: 0, CONFIRMED: 0, CANCELED: 0 }
     for (const row of items) base[row.status] += 1
-    return base
+    return [
+      { label: 'Всего броней', value: base.total },
+      { label: 'Ожидают', value: base.PENDING },
+      { label: 'Подтверждены', value: base.CONFIRMED },
+      { label: 'Отменены', value: base.CANCELED },
+    ]
   }, [items])
 
   const loadCandidates = useCallback(async (booking, allowTypeChange = false) => {
@@ -144,6 +157,7 @@ export default function BookingsPage() {
           allowTourTypeChange: editor.allowTourTypeChange,
         }),
       })
+      setMessage('Бронь обновлена')
       closeEditor()
       await load()
     } catch (err) {
@@ -158,10 +172,25 @@ export default function BookingsPage() {
         method: 'PATCH',
         body: JSON.stringify({ status: nextStatus }),
       })
+      setMessage('Статус брони обновлен')
       await load()
     } catch (err) {
       setError(err.message)
     }
+  }
+
+  const askCancel = (id) => {
+    setConfirmState({
+      open: true,
+      title: 'Отменить бронь',
+      message: 'Статус брони будет изменен на «Отменена».',
+      confirmLabel: 'Отменить бронь',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmState((v) => ({ ...v, open: false }))
+        await setBookingStatus(id, 'CANCELED')
+      },
+    })
   }
 
   const logout = () => {
@@ -172,162 +201,177 @@ export default function BookingsPage() {
   return (
     <main className="admin-page">
       <section className="admin-card">
-        <header className="admin-header">
-          <div>
-            <h1>Бронирования</h1>
-            <p className="admin-sub">Полное редактирование и перенос между слотами.</p>
+        <PageHeader
+          title="Брони"
+          subtitle="Поиск, фильтрация, редактирование и перенос бронирований между слотами."
+          actions={
+            <>
+              <Link to="/bookings" className="active">Брони</Link>
+              <Link to="/day-management">Управление днями</Link>
+              <Link to="/schedules">Слоты</Link>
+              <Link to="/tour-types">Типы экскурсий</Link>
+              <button type="button" className="btn" onClick={load}>Обновить</button>
+              <button type="button" className="btn" onClick={logout}>Выход</button>
+            </>
+          }
+        />
+
+        <KpiCards items={kpiItems} />
+
+        <CardSection title="Фильтры и поиск">
+          <div className="filters-row filters-row--wide">
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              {STATUS_LIST.map((value) => (
+                <option key={value || 'ALL'} value={value}>{value ? STATUS_LABEL[value] : 'Все статусы'}</option>
+              ))}
+            </select>
+            <DatePickerField value={date} onChange={setDate} placeholder="Дата слота" />
+            <input type="text" placeholder="Поиск: имя, телефон, ID, тип" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <button type="button" className="btn btn-primary" onClick={load}>Применить</button>
           </div>
-          <div className="top-nav">
-            <Link to="/bookings" className="active">Брони</Link>
-            <Link to="/day-management">Управление днями</Link>
-            <Link to="/schedules">Слоты</Link>
-            <Link to="/tour-types">Типы экскурсий</Link>
-            <button type="button" className="btn" onClick={load}>Обновить</button>
-            <button type="button" className="btn" onClick={logout}>Выход</button>
-          </div>
-        </header>
+        </CardSection>
 
-        <div className="stats-grid">
-          <article className="stat-card"><span>Всего заявок</span><strong>{stats.total}</strong></article>
-          <article className="stat-card"><span>Ожидают</span><strong>{stats.PENDING}</strong></article>
-          <article className="stat-card"><span>Подтверждены</span><strong>{stats.CONFIRMED}</strong></article>
-          <article className="stat-card"><span>Отменены</span><strong>{stats.CANCELED}</strong></article>
-        </div>
-
-        <div className="filters-row filters-row--wide">
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            {STATUS_LIST.map((value) => (
-              <option key={value || 'ALL'} value={value}>{value ? STATUS_LABEL[value] : 'Все статусы'}</option>
-            ))}
-          </select>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <input type="text" placeholder="Поиск: имя, телефон, ID, тип" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn btn-primary" onClick={load}>Применить</button>
-        </div>
-
-        {error && <p className="admin-error">{error}</p>}
+        <InlineAlert type="success" message={message} onClose={() => setMessage('')} autoHideMs={4000} />
+        <InlineAlert type="error" message={error} onClose={() => setError('')} autoHideMs={5000} />
         {loading && <p>Загрузка...</p>}
 
         {!loading && (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Создано</th>
-                  <th>Клиент</th>
-                  <th>Экскурсия</th>
-                  <th>Слот</th>
-                  <th>Участники</th>
-                  <th>Статус</th>
-                  <th>Действия</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredItems.map((item) => (
-                  <tr key={item.id}>
-                    <td>{formatDateTime(item.createdAt)}</td>
-                    <td><div>{item.fullName}</div><div className="muted">{item.phone}</div></td>
-                    <td>{item.schedule.tourType.name}</td>
-                    <td>{formatSchedule(item.schedule.date, item.schedule.startTime)}</td>
-                    <td>{item.participants}</td>
-                    <td><span className={`status-badge status-${item.status.toLowerCase()}`}>{STATUS_LABEL[item.status] || item.status}</span></td>
-                    <td className="actions">
-                      <button className="btn btn-primary" onClick={() => openEditor(item)}>Редактировать</button>
-                      <button className="btn" onClick={() => setBookingStatus(item.id, 'PENDING')}>Сброс</button>
-                      <button className="btn btn-success" onClick={() => setBookingStatus(item.id, 'CONFIRMED')}>Подтв.</button>
-                      <button className="btn btn-danger" onClick={() => setBookingStatus(item.id, 'CANCELED')}>Отмена</button>
-                    </td>
+          <CardSection title="Список бронирований" subtitle={`Найдено: ${filteredItems.length}`}>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Создано</th>
+                    <th>Клиент</th>
+                    <th>Экскурсия</th>
+                    <th>Slot</th>
+                    <th>Участники</th>
+                    <th>Статус</th>
+                    <th>Действия</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {filteredItems.map((item) => (
+                    <tr key={item.id}>
+                      <td>{formatDateTime(item.createdAt)}</td>
+                      <td><div>{item.fullName}</div><div className="muted">{item.phone}</div></td>
+                      <td>{item.schedule.tourType.name}</td>
+                      <td>{formatSchedule(item.schedule.date, item.schedule.startTime)}</td>
+                      <td>{item.participants}</td>
+                      <td><span className={`status-badge status-${item.status.toLowerCase()}`}>{STATUS_LABEL[item.status] || item.status}</span></td>
+                      <td className="actions">
+                        <button className="btn btn-primary" type="button" onClick={() => openEditor(item)}>Изменить</button>
+                        <button className="btn" type="button" onClick={() => setBookingStatus(item.id, 'PENDING')}>В ожидание</button>
+                        <button className="btn btn-success" type="button" onClick={() => setBookingStatus(item.id, 'CONFIRMED')}>Подтвердить</button>
+                        <button className="btn btn-danger" type="button" onClick={() => askCancel(item.id)}>Отменить</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardSection>
         )}
       </section>
 
       {editing && (
         <div className="modal-backdrop">
           <section className="modal-card">
-            <header className="admin-header">
-              <h3>Редактирование брони</h3>
-              <button className="btn" type="button" onClick={closeEditor}>Закрыть</button>
-            </header>
+            <PageHeader
+              title="Редактирование брони"
+              subtitle="Измените данные клиента, статус и слот для переноса"
+              actions={<button className="btn" type="button" onClick={closeEditor}>Закрыть</button>}
+            />
 
-            <div className="filters-row filters-row--wide">
-              <input type="text" value={editor.fullName} onChange={(e) => setEditor((v) => ({ ...v, fullName: e.target.value }))} placeholder="ФИО" />
-              <input type="tel" value={editor.phone} onChange={(e) => setEditor((v) => ({ ...v, phone: e.target.value }))} placeholder="Телефон" />
-              <input type="number" min="1" max="500" value={editor.participants} onChange={(e) => setEditor((v) => ({ ...v, participants: e.target.value }))} />
-              <select value={editor.concessionType} onChange={(e) => setEditor((v) => ({ ...v, concessionType: e.target.value }))}>
-                <option value="NONE">Без льготы</option>
-                <option value="STUDENT">Студент</option>
-                <option value="SENIOR">Пенсионер</option>
-              </select>
-              <select value={editor.visitType} onChange={(e) => setEditor((v) => ({ ...v, visitType: e.target.value }))}>
-                <option value="STANDARD">Обычное</option>
-                <option value="PRIVATE">Индивидуальное</option>
-              </select>
-              <select value={editor.status} onChange={(e) => setEditor((v) => ({ ...v, status: e.target.value }))}>
-                <option value="PENDING">Ожидает</option>
-                <option value="CONFIRMED">Подтверждена</option>
-                <option value="CANCELED">Отменена</option>
-              </select>
-            </div>
+            <CardSection title="Данные клиента">
+              <div className="filters-row filters-row--wide">
+                <input type="text" value={editor.fullName} onChange={(e) => setEditor((v) => ({ ...v, fullName: e.target.value }))} placeholder="ФИО" />
+                <input type="tel" value={editor.phone} onChange={(e) => setEditor((v) => ({ ...v, phone: e.target.value }))} placeholder="Телефон" />
+                <input type="number" min="1" max="500" value={editor.participants} onChange={(e) => setEditor((v) => ({ ...v, participants: e.target.value }))} />
+                <select value={editor.concessionType} onChange={(e) => setEditor((v) => ({ ...v, concessionType: e.target.value }))}>
+                  <option value="NONE">Без льготы</option>
+                  <option value="STUDENT">Студент</option>
+                  <option value="SENIOR">Пенсионер</option>
+                </select>
+                <select value={editor.visitType} onChange={(e) => setEditor((v) => ({ ...v, visitType: e.target.value }))}>
+                  <option value="STANDARD">Обычное</option>
+                  <option value="PRIVATE">Индивидуальное</option>
+                </select>
+                <select value={editor.status} onChange={(e) => setEditor((v) => ({ ...v, status: e.target.value }))}>
+                  <option value="PENDING">Ожидает</option>
+                  <option value="CONFIRMED">Подтверждена</option>
+                  <option value="CANCELED">Отменена</option>
+                </select>
+              </div>
+            </CardSection>
 
-            <div className="filters-row filters-row--wide">
-              <label className="inline-check">
-                <input
-                  type="checkbox"
-                  checked={editor.allowTourTypeChange}
-                  onChange={(e) => {
-                    const next = e.target.checked
-                    setEditor((v) => ({ ...v, allowTourTypeChange: next }))
-                    const booking = items.find((item) => item.id === editor.id)
-                    if (booking) loadCandidates(booking, next)
-                  }}
-                />
-                Разрешить смену типа экскурсии при переносе
-              </label>
-              {loadingCandidates && <span className="muted">Загрузка доступных слотов...</span>}
-            </div>
+            <CardSection title="Перенос в другой слот">
+              <div className="filters-row filters-row--wide">
+                <label className="inline-check">
+                  <input
+                    type="checkbox"
+                    checked={editor.allowTourTypeChange}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                      setEditor((v) => ({ ...v, allowTourTypeChange: next }))
+                      const booking = items.find((item) => item.id === editor.id)
+                      if (booking) loadCandidates(booking, next)
+                    }}
+                  />
+                  Разрешить смену типа экскурсии при переносе
+                </label>
+                {loadingCandidates && <span className="muted">Загрузка доступных слотов...</span>}
+              </div>
 
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th></th>
-                    <th>Дата</th>
-                    <th>Время</th>
-                    <th>Тип</th>
-                    <th>Свободно</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {candidateSlots.map((slot) => (
-                    <tr key={slot.id}>
-                      <td>
-                        <input
-                          type="radio"
-                          checked={editor.scheduleId === slot.id}
-                          onChange={() => setEditor((v) => ({ ...v, scheduleId: slot.id }))}
-                        />
-                      </td>
-                      <td>{new Date(slot.date).toLocaleDateString('ru-RU')}</td>
-                      <td>{slot.startTime}</td>
-                      <td>{slot.tourTypeName}</td>
-                      <td>{slot.freeSpots}</td>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th></th>
+                      <th>Дата</th>
+                      <th>Время</th>
+                      <th>Тип</th>
+                      <th>Свободно</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {candidateSlots.map((slot) => (
+                      <tr key={slot.id}>
+                        <td>
+                          <input
+                            type="radio"
+                            checked={editor.scheduleId === slot.id}
+                            onChange={() => setEditor((v) => ({ ...v, scheduleId: slot.id }))}
+                          />
+                        </td>
+                        <td>{new Date(slot.date).toLocaleDateString('ru-RU')}</td>
+                        <td>{slot.startTime}</td>
+                        <td>{slot.tourTypeName}</td>
+                        <td>{slot.freeSpots}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-            <div className="filters-row">
-              <button className="btn btn-primary" type="button" onClick={saveEditor}>Сохранить изменения</button>
-              <button className="btn" type="button" onClick={closeEditor}>Отмена</button>
-            </div>
+              <div className="filters-row">
+                <button className="btn btn-primary" type="button" onClick={saveEditor}>Сохранить изменения</button>
+                <button className="btn" type="button" onClick={closeEditor}>Отмена</button>
+              </div>
+            </CardSection>
           </section>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        danger={confirmState.danger}
+        onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}
+        onCancel={() => setConfirmState((v) => ({ ...v, open: false }))}
+      />
     </main>
   )
 }

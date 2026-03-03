@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { authFetch, clearToken } from '../lib/auth'
+import PageHeader from '../components/admin/PageHeader'
+import KpiCards from '../components/admin/KpiCards'
+import CardSection from '../components/admin/CardSection'
+import InlineAlert from '../components/admin/InlineAlert'
+import ConfirmDialog from '../components/admin/ConfirmDialog'
 
 const EMPTY_FORM = {
   id: null,
@@ -15,6 +20,7 @@ export default function TourTypesPage() {
   const [items, setItems] = useState([])
   const [form, setForm] = useState(EMPTY_FORM)
   const [editing, setEditing] = useState(false)
+  const [confirmState, setConfirmState] = useState({ open: false, title: '', message: '', onConfirm: null, danger: false, confirmLabel: 'Подтвердить' })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -45,6 +51,18 @@ export default function TourTypesPage() {
         navigate('/login')
       })
   }, [load, navigate])
+
+  const kpiItems = useMemo(() => {
+    const active = items.filter((item) => item.isActive).length
+    const slots = items.reduce((sum, item) => sum + Number(item.slotsCount || 0), 0)
+    const bookings = items.reduce((sum, item) => sum + Number(item.activeBookingsCount || 0), 0)
+    return [
+      { label: 'Типов экскурсий', value: items.length },
+      { label: 'Активных типов', value: active },
+      { label: 'Всего слотов', value: slots },
+      { label: 'Активных броней', value: bookings },
+    ]
+  }, [items])
 
   const openCreate = () => {
     setEditing(false)
@@ -103,22 +121,31 @@ export default function TourTypesPage() {
         method: 'PATCH',
         body: JSON.stringify({ isActive: !item.isActive }),
       })
+      setMessage('Статус типа обновлен')
       await load()
     } catch (err) {
       setError(err.message)
     }
   }
 
-  const removeType = async (item) => {
-    const confirmText = `Удалить тип «${item.name}» полностью? Это удалит все его слоты и отменит активные брони.`
-    if (!window.confirm(confirmText)) return
-    try {
-      const result = await authFetch(`/api/admin/tour-types/${item.id}`, { method: 'DELETE' })
-      setMessage(`Тип удален. Слотов: ${result.deletedSchedulesCount}, отменено бронирований: ${result.canceledBookingsCount}`)
-      await load()
-    } catch (err) {
-      setError(err.message)
-    }
+  const askRemoveType = (item) => {
+    setConfirmState({
+      open: true,
+      title: 'Удалить тип экскурсии',
+      message: `Все слоты типа «${item.name}» будут удалены, активные брони отменены.`,
+      confirmLabel: 'Удалить полностью',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmState((v) => ({ ...v, open: false }))
+        try {
+          const result = await authFetch(`/api/admin/tour-types/${item.id}`, { method: 'DELETE' })
+          setMessage(`Тип удален. Слотов: ${result.deletedSchedulesCount}, отменено броней: ${result.canceledBookingsCount}`)
+          await load()
+        } catch (err) {
+          setError(err.message)
+        }
+      },
+    })
   }
 
   const logout = () => {
@@ -129,79 +156,92 @@ export default function TourTypesPage() {
   return (
     <main className="admin-page">
       <section className="admin-card">
-        <header className="admin-header">
-          <div>
-            <h1>Типы экскурсий</h1>
-            <p className="admin-sub">Создание, редактирование и полное удаление типов.</p>
-          </div>
-          <div className="top-nav">
-            <Link to="/bookings">Брони</Link>
-            <Link to="/day-management">Управление днями</Link>
-            <Link to="/schedules">Слоты</Link>
-            <Link to="/tour-types" className="active">Типы экскурсий</Link>
-            <button type="button" className="btn" onClick={load}>Обновить</button>
-            <button type="button" className="btn" onClick={logout}>Выход</button>
-          </div>
-        </header>
+        <PageHeader
+          title="Типы экскурсий"
+          subtitle="Создание, редактирование и управление активностью типов."
+          actions={
+            <>
+              <Link to="/bookings">Брони</Link>
+              <Link to="/day-management">Управление днями</Link>
+              <Link to="/schedules">Слоты</Link>
+              <Link to="/tour-types" className="active">Типы экскурсий</Link>
+              <button type="button" className="btn" onClick={load}>Обновить</button>
+              <button type="button" className="btn" onClick={logout}>Выход</button>
+            </>
+          }
+        />
 
-        <section className="panel">
-          <h3>{editing ? 'Редактирование типа' : 'Новый тип экскурсии'}</h3>
+        <KpiCards items={kpiItems} />
+
+        <CardSection title={editing ? 'Редактирование типа' : 'Новый тип экскурсии'}>
           <div className="filters-row filters-row--wide">
             <input type="text" placeholder="Название" value={form.name} onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))} />
             <input type="text" placeholder="Описание" value={form.description} onChange={(e) => setForm((v) => ({ ...v, description: e.target.value }))} />
             <input type="number" min="1" max="1000" value={form.maxPeople} onChange={(e) => setForm((v) => ({ ...v, maxPeople: e.target.value }))} />
             <label className="inline-check">
               <input type="checkbox" checked={form.isActive} onChange={(e) => setForm((v) => ({ ...v, isActive: e.target.checked }))} />
-              Активен на клиенте
+              Активен на сайте
             </label>
             <button type="button" className="btn btn-primary" onClick={save}>{editing ? 'Сохранить' : 'Создать'}</button>
             {editing && <button type="button" className="btn" onClick={openCreate}>Отмена</button>}
           </div>
-        </section>
+        </CardSection>
 
-        {message && <p className="admin-sub">{message}</p>}
-        {error && <p className="admin-error">{error}</p>}
+        <InlineAlert type="success" message={message} onClose={() => setMessage('')} autoHideMs={4000} />
+        <InlineAlert type="error" message={error} onClose={() => setError('')} autoHideMs={5000} />
         {loading && <p>Загрузка...</p>}
 
         {!loading && (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Название</th>
-                  <th>Описание</th>
-                  <th>Макс. группа</th>
-                  <th>Статус</th>
-                  <th>Слоты</th>
-                  <th>Активные брони</th>
-                  <th>Действия</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.id}</td>
-                    <td>{item.name}</td>
-                    <td>{item.description}</td>
-                    <td>{item.maxPeople}</td>
-                    <td>{item.isActive ? 'Активен' : 'Отключен'}</td>
-                    <td>{item.slotsCount}</td>
-                    <td>{item.activeBookingsCount}</td>
-                    <td className="actions">
-                      <button type="button" className="btn btn-primary" onClick={() => openEdit(item)}>Редактировать</button>
-                      <button type="button" className="btn" onClick={() => toggleActive(item)}>
-                        {item.isActive ? 'Деактивировать' : 'Активировать'}
-                      </button>
-                      <button type="button" className="btn btn-danger" onClick={() => removeType(item)}>Удалить полностью</button>
-                    </td>
+          <CardSection title="Список типов">
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Название</th>
+                    <th>Описание</th>
+                    <th>Макс. группа</th>
+                    <th>Статус</th>
+                    <th>Слоты</th>
+                    <th>Активные брони</th>
+                    <th>Действия</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.id}</td>
+                      <td>{item.name}</td>
+                      <td>{item.description}</td>
+                      <td>{item.maxPeople}</td>
+                      <td>{item.isActive ? 'Активен' : 'Отключен'}</td>
+                      <td>{item.slotsCount}</td>
+                      <td>{item.activeBookingsCount}</td>
+                      <td className="actions">
+                        <button type="button" className="btn btn-primary" onClick={() => openEdit(item)}>Изменить</button>
+                        <button type="button" className="btn" onClick={() => toggleActive(item)}>
+                          {item.isActive ? 'Деактивировать' : 'Активировать'}
+                        </button>
+                        <button type="button" className="btn btn-danger" onClick={() => askRemoveType(item)}>Удалить полностью</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardSection>
         )}
       </section>
+
+      <ConfirmDialog
+        open={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        danger={confirmState.danger}
+        onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}
+        onCancel={() => setConfirmState((v) => ({ ...v, open: false }))}
+      />
     </main>
   )
 }

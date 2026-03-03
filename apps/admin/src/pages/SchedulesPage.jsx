@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { authFetch, clearToken } from '../lib/auth'
+import PageHeader from '../components/admin/PageHeader'
+import KpiCards from '../components/admin/KpiCards'
+import CardSection from '../components/admin/CardSection'
+import InlineAlert from '../components/admin/InlineAlert'
+import DatePickerField from '../components/admin/DatePickerField'
+import ConfirmDialog from '../components/admin/ConfirmDialog'
 
 function localDateKey(value) {
   const d = new Date(value)
@@ -8,16 +14,6 @@ function localDateKey(value) {
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
-}
-
-function groupByDate(rows) {
-  const map = new Map()
-  for (const row of rows) {
-    const key = localDateKey(row.date)
-    if (!map.has(key)) map.set(key, [])
-    map.get(key).push(row)
-  }
-  return [...map.entries()]
 }
 
 export default function SchedulesPage() {
@@ -29,6 +25,8 @@ export default function SchedulesPage() {
   const [drafts, setDrafts] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [confirmState, setConfirmState] = useState({ open: false, title: '', message: '', onConfirm: null, danger: false, confirmLabel: 'Подтвердить' })
 
   const loadTours = useCallback(async () => {
     const data = await authFetch('/api/tours')
@@ -39,8 +37,7 @@ export default function SchedulesPage() {
     const params = new URLSearchParams()
     if (date) params.set('date', date)
     if (tourTypeId) params.set('tourTypeId', tourTypeId)
-    const query = params.toString()
-    const data = await authFetch(`/api/admin/schedules${query ? `?${query}` : ''}`)
+    const data = await authFetch(`/api/admin/schedules${params.toString() ? `?${params.toString()}` : ''}`)
     setItems(data.items || [])
   }, [date, tourTypeId])
 
@@ -70,14 +67,26 @@ export default function SchedulesPage() {
       })
   }, [loadAll, navigate])
 
-  const grouped = useMemo(() => groupByDate(items), [items])
+  const grouped = useMemo(() => {
+    const map = new Map()
+    for (const row of items) {
+      const key = localDateKey(row.date)
+      if (!map.has(key)) map.set(key, [])
+      map.get(key).push(row)
+    }
+    return [...map.entries()]
+  }, [items])
 
-  const stats = useMemo(() => {
+  const kpiItems = useMemo(() => {
     const totalSlots = items.length
     const totalCapacity = items.reduce((sum, item) => sum + Number(item.capacity || 0), 0)
     const totalBooked = items.reduce((sum, item) => sum + Number(item.bookedCount || 0), 0)
-    const free = Math.max(0, totalCapacity - totalBooked)
-    return { totalSlots, totalCapacity, totalBooked, free }
+    return [
+      { label: 'Слотов', value: totalSlots },
+      { label: 'Всего мест', value: totalCapacity },
+      { label: 'Занятые места', value: totalBooked },
+      { label: 'Свободные места', value: Math.max(totalCapacity - totalBooked, 0) },
+    ]
   }, [items])
 
   const updateDraft = (id, field, value) => {
@@ -88,35 +97,39 @@ export default function SchedulesPage() {
     const draft = drafts[item.id] || {}
     const capacity = Number(draft.capacity ?? item.capacity)
     const priceBase = Number(draft.priceBase ?? item.priceBase)
-
-    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10000) {
-      setError('Вместимость должна быть целым числом от 1 до 10000')
-      return
-    }
-    if (!Number.isFinite(priceBase) || priceBase < 0 || priceBase > 100000) {
-      setError('Цена должна быть в диапазоне от 0 до 100000')
-      return
-    }
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10000) return setError('Вместимость должна быть от 1 до 10000')
+    if (!Number.isFinite(priceBase) || priceBase < 0 || priceBase > 100000) return setError('Цена должна быть от 0 до 100000')
 
     try {
       await authFetch(`/api/admin/schedules/${item.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ capacity, priceBase }),
       })
+      setMessage('Слот обновлен')
       await loadSchedules()
     } catch (err) {
       setError(err.message)
     }
   }
 
-  const deleteSchedule = async (id) => {
-    if (!window.confirm('Удалить слот? Активные брони будут отменены автоматически.')) return
-    try {
-      await authFetch(`/api/admin/schedules/${id}`, { method: 'DELETE' })
-      await loadSchedules()
-    } catch (err) {
-      setError(err.message)
-    }
+  const askRemove = (id) => {
+    setConfirmState({
+      open: true,
+      title: 'Удаление слота',
+      message: 'Слот будет удален без возможности восстановления.',
+      confirmLabel: 'Удалить слот',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmState((v) => ({ ...v, open: false }))
+        try {
+          await authFetch(`/api/admin/schedules/${id}`, { method: 'DELETE' })
+          setMessage('Слот удален')
+          await loadSchedules()
+        } catch (err) {
+          setError(err.message)
+        }
+      },
+    })
   }
 
   const logout = () => {
@@ -127,43 +140,40 @@ export default function SchedulesPage() {
   return (
     <main className="admin-page">
       <section className="admin-card">
-        <header className="admin-header">
-          <div>
-            <h1>Слоты</h1>
-            <p className="admin-sub">Управление существующими слотами.</p>
+        <PageHeader
+          title="Слоты"
+          subtitle="Управление существующими слотами по дате и типу экскурсии."
+          actions={
+            <>
+              <Link to="/bookings">Брони</Link>
+              <Link to="/day-management">Управление днями</Link>
+              <Link to="/schedules" className="active">Слоты</Link>
+              <Link to="/tour-types">Типы экскурсий</Link>
+              <button className="btn" type="button" onClick={loadAll}>Обновить</button>
+              <button className="btn" type="button" onClick={logout}>Выход</button>
+            </>
+          }
+        />
+
+        <KpiCards items={kpiItems} />
+
+        <CardSection title="Фильтры">
+          <div className="filters-row">
+            <DatePickerField value={date} onChange={setDate} />
+            <select value={tourTypeId} onChange={(e) => setTourTypeId(e.target.value)}>
+              <option value="">Все типы экскурсий</option>
+              {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+            <button type="button" className="btn btn-primary" onClick={loadAll}>Применить</button>
           </div>
-          <div className="top-nav">
-            <Link to="/bookings">Брони</Link>
-            <Link to="/day-management">Управление днями</Link>
-            <Link to="/schedules" className="active">Слоты</Link>
-            <Link to="/tour-types">Типы экскурсий</Link>
-            <button type="button" className="btn" onClick={loadAll}>Обновить</button>
-            <button type="button" className="btn" onClick={logout}>Выход</button>
-          </div>
-        </header>
+        </CardSection>
 
-        <div className="stats-grid">
-          <article className="stat-card"><span>Слотов</span><strong>{stats.totalSlots}</strong></article>
-          <article className="stat-card"><span>Всего мест</span><strong>{stats.totalCapacity}</strong></article>
-          <article className="stat-card"><span>Занято</span><strong>{stats.totalBooked}</strong></article>
-          <article className="stat-card"><span>Свободно</span><strong>{stats.free}</strong></article>
-        </div>
-
-        <div className="filters-row filters-row--wide">
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <select value={tourTypeId} onChange={(e) => setTourTypeId(e.target.value)}>
-            <option value="">Все виды экскурсий</option>
-            {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-          <button type="button" className="btn btn-primary" onClick={loadAll}>Применить</button>
-        </div>
-
-        {error && <p className="admin-error">{error}</p>}
+        <InlineAlert type="success" message={message} onClose={() => setMessage('')} autoHideMs={4000} />
+        <InlineAlert type="error" message={error} onClose={() => setError('')} autoHideMs={5000} />
         {loading && <p>Загрузка...</p>}
 
         {!loading && grouped.map(([groupDate, rows]) => (
-          <section key={groupDate} className="schedule-group">
-            <h2>{new Date(groupDate).toLocaleDateString('ru-RU')}</h2>
+          <CardSection key={groupDate} title={new Date(groupDate).toLocaleDateString('ru-RU')}>
             <div className="table-wrap">
               <table className="table">
                 <thead>
@@ -180,18 +190,17 @@ export default function SchedulesPage() {
                 <tbody>
                   {rows.map((item) => {
                     const currentCapacity = Number(drafts[item.id]?.capacity ?? item.capacity)
-                    const freeSpots = Math.max(0, currentCapacity - Number(item.bookedCount || 0))
                     return (
                       <tr key={item.id}>
                         <td>{item.startTime}</td>
                         <td>{item.tourType.name}</td>
                         <td>{item.bookedCount}</td>
                         <td><input type="number" min="1" max="10000" value={drafts[item.id]?.capacity ?? item.capacity} onChange={(e) => updateDraft(item.id, 'capacity', e.target.value)} /></td>
-                        <td>{freeSpots}</td>
+                        <td>{Math.max(currentCapacity - Number(item.bookedCount || 0), 0)}</td>
                         <td><input type="number" min="0" max="100000" value={drafts[item.id]?.priceBase ?? Number(item.priceBase)} onChange={(e) => updateDraft(item.id, 'priceBase', e.target.value)} /></td>
                         <td className="actions">
                           <button className="btn btn-primary" type="button" onClick={() => save(item)}>Сохранить</button>
-                          <button className="btn btn-danger" type="button" onClick={() => deleteSchedule(item.id)}>Удалить</button>
+                          <button className="btn btn-danger" type="button" onClick={() => askRemove(item.id)}>Удалить</button>
                         </td>
                       </tr>
                     )
@@ -199,9 +208,19 @@ export default function SchedulesPage() {
                 </tbody>
               </table>
             </div>
-          </section>
+          </CardSection>
         ))}
       </section>
+
+      <ConfirmDialog
+        open={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        danger={confirmState.danger}
+        onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}
+        onCancel={() => setConfirmState((v) => ({ ...v, open: false }))}
+      />
     </main>
   )
 }
