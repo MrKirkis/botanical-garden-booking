@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer'
-import { IsBoolean, IsInt, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator'
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator'
 
 export class DateBlocksQueryDto {
   @IsOptional()
@@ -48,4 +48,26 @@ export class UpdateDateBlockDto {
   @Type(() => Boolean)
   @IsBoolean()
   isActive?: boolean
+}
+
+export class BulkRangeDateBlockDto {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  from!: string
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  to!: string
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  tourTypeId?: number
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  reason?: string
+
+  @IsIn(['create', 'deactivate', 'delete'])
+  operation!: 'create' | 'deactivate' | 'delete'
 }

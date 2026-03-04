@@ -8,6 +8,7 @@ import ruLocale from '@fullcalendar/core/locales/ru'
 function CalendarBoard({
   events,
   onDateClick,
+  onRangeSelect,
   onEventClick,
   onDatesSet,
   initialView = 'dayGridMonth',
@@ -35,11 +36,14 @@ function CalendarBoard({
         dayMaxEvents={3}
         progressiveEventRendering
         selectable
+        selectMirror
+        unselectAuto={false}
         editable={false}
         eventStartEditable={false}
         eventDurationEditable={false}
         events={events}
         dateClick={onDateClick}
+        select={onRangeSelect}
         eventClick={onEventClick}
         datesSet={onDatesSet}
       />

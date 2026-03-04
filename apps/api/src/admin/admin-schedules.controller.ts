@@ -23,7 +23,7 @@ import {
   SlotCandidatesQueryDto,
   UpdateScheduleDto,
 } from './dto/schedules.dto'
-import { DeleteDayQueryDto } from './dto/day-management.dto'
+import { DeleteDayQueryDto, DeleteRangeQueryDto } from './dto/day-management.dto'
 import {
   addDays,
   dateKeyLocal,
@@ -123,6 +123,10 @@ export class AdminSchedulesController {
           data: { status: 'CANCELED' },
         })
         canceledBookingsCount = canceled.count
+
+        await tx.booking.deleteMany({
+          where: { scheduleId: { in: scheduleIds } },
+        })
       }
 
       const deletedSchedules = await tx.tourSchedule.deleteMany({
@@ -135,6 +139,64 @@ export class AdminSchedulesController {
 
       return {
         date: query.date,
+        deletedSchedulesCount: deletedSchedules.count,
+        canceledBookingsCount,
+        deletedDateBlocksCount: deletedDateBlocks.count,
+      }
+    })
+
+    return result
+  }
+
+  @Delete('by-range')
+  async deleteByRange(@Query() query: DeleteRangeQueryDto) {
+    const removeBlocks = query.removeBlocks ?? true
+    const from = parseDateOnlyOrThrow(query.from)
+    const to = parseDateOnlyOrThrow(query.to)
+    to.setHours(23, 59, 59, 999)
+
+    if (to.getTime() < from.getTime()) {
+      throw new BadRequestException('to must be greater or equal to from')
+    }
+
+    const daysCount = enumerateDays(from, to).length
+    if (daysCount > 31) {
+      throw new BadRequestException('Maximum range is 31 days')
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const schedules = await tx.tourSchedule.findMany({
+        where: { date: { gte: from, lte: to } },
+        select: { id: true },
+      })
+      const scheduleIds = schedules.map((row) => row.id)
+
+      let canceledBookingsCount = 0
+      if (scheduleIds.length > 0) {
+        const canceled = await tx.booking.updateMany({
+          where: {
+            scheduleId: { in: scheduleIds },
+            status: { in: ['PENDING', 'CONFIRMED'] },
+          },
+          data: { status: 'CANCELED' },
+        })
+        canceledBookingsCount = canceled.count
+
+        await tx.booking.deleteMany({
+          where: { scheduleId: { in: scheduleIds } },
+        })
+      }
+
+      const deletedSchedules = await tx.tourSchedule.deleteMany({
+        where: { date: { gte: from, lte: to } },
+      })
+
+      const deletedDateBlocks = removeBlocks
+        ? await tx.dateBlock.deleteMany({ where: { date: { gte: from, lte: to } } })
+        : { count: 0 }
+
+      return {
+        daysCount,
         deletedSchedulesCount: deletedSchedules.count,
         canceledBookingsCount,
         deletedDateBlocksCount: deletedDateBlocks.count,
@@ -164,6 +226,8 @@ export class AdminSchedulesController {
           data: { status: 'CANCELED' },
         })
       }
+
+      await tx.booking.deleteMany({ where: { scheduleId: id } })
 
       await tx.tourSchedule.delete({ where: { id } })
       return activeCount

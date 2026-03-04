@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { authFetch, clearToken } from '../lib/auth'
 import PageHeader from '../components/admin/PageHeader'
@@ -10,6 +10,8 @@ import DatePickerField from '../components/admin/DatePickerField'
 import TimePickerField from '../components/admin/TimePickerField'
 import CalendarBoard from '../components/admin/CalendarBoard'
 
+const MAX_RANGE_DAYS = 31
+
 const DEFAULT_CREATE = {
   date: '',
   startTime: '10:00',
@@ -18,7 +20,18 @@ const DEFAULT_CREATE = {
   priceBase: 1200,
 }
 
-const DEFAULT_RANGE = {
+const DEFAULT_SINGLE_BLOCK = {
+  date: '',
+  tourTypeId: '',
+  reason: '',
+}
+
+const DEFAULT_DELETE_DAY = {
+  date: '',
+  removeBlocks: true,
+}
+
+const DEFAULT_RANGE_ACTIONS = {
   dateFrom: '',
   dateTo: '',
   weekdays: [1, 2, 3, 4, 5],
@@ -27,23 +40,9 @@ const DEFAULT_RANGE = {
   capacity: 15,
   priceBase: 1200,
   skipExisting: true,
-}
-
-const DEFAULT_COPY = {
-  sourceWeekStart: '',
-  weeksForward: 4,
-  includeTourTypeIds: [],
-  skipExisting: true,
-}
-
-const DEFAULT_BLOCK = {
-  date: '',
-  tourTypeId: '',
-  reason: '',
-}
-
-const DEFAULT_DELETE_DAY = {
-  date: '',
+  blockTourTypeId: '',
+  blockReason: '',
+  blockOperation: 'create',
   removeBlocks: true,
 }
 
@@ -55,23 +54,105 @@ function toDateKey(value) {
   return `${year}-${month}-${day}`
 }
 
+function eachDate(from, to) {
+  if (!from || !to) return []
+  const start = new Date(`${from}T00:00:00`)
+  const end = new Date(`${to}T00:00:00`)
+  const output = []
+  while (start.getTime() <= end.getTime()) {
+    output.push(toDateKey(start))
+    start.setDate(start.getDate() + 1)
+  }
+  return output
+}
+
+function normalizeRange(from, to) {
+  if (!from || !to) return { from: '', to: '' }
+  return from <= to ? { from, to } : { from: to, to: from }
+}
+
+function formatDateLabel(value) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    weekday: 'short',
+  })
+}
+
 export default function DayManagementPage() {
   const navigate = useNavigate()
   const lastCalendarRangeRef = useRef({ from: '', to: '' })
+
   const [tourTypes, setTourTypes] = useState([])
   const [calendarSlots, setCalendarSlots] = useState([])
   const [calendarBlocks, setCalendarBlocks] = useState([])
   const [calendarRange, setCalendarRange] = useState({ from: '', to: '' })
+
+  const [selectionMode, setSelectionMode] = useState('single')
+  const [selectedDate, setSelectedDate] = useState('')
+  const [selectedRange, setSelectedRange] = useState({ from: '', to: '' })
+
   const [createForm, setCreateForm] = useState(DEFAULT_CREATE)
-  const [rangeForm, setRangeForm] = useState(DEFAULT_RANGE)
-  const [copyForm, setCopyForm] = useState(DEFAULT_COPY)
-  const [blockForm, setBlockForm] = useState(DEFAULT_BLOCK)
+  const [singleBlockForm, setSingleBlockForm] = useState(DEFAULT_SINGLE_BLOCK)
   const [deleteDayForm, setDeleteDayForm] = useState(DEFAULT_DELETE_DAY)
-  const [selectedEvent, setSelectedEvent] = useState(null)
-  const [confirmState, setConfirmState] = useState({ open: false, title: '', message: '', onConfirm: null, danger: false, confirmLabel: 'Подтвердить' })
+  const [rangeActionForm, setRangeActionForm] = useState(DEFAULT_RANGE_ACTIONS)
+  const [slotDrafts, setSlotDrafts] = useState({})
+
+  const [confirmState, setConfirmState] = useState({
+    open: false,
+    title: '',
+    message: '',
+    onConfirm: null,
+    danger: false,
+    confirmLabel: 'Подтвердить',
+  })
   const [operationResult, setOperationResult] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const selectedDates = useMemo(() => {
+    if (selectionMode === 'single') return selectedDate ? [selectedDate] : []
+    return eachDate(selectedRange.from, selectedRange.to)
+  }, [selectionMode, selectedDate, selectedRange.from, selectedRange.to])
+
+  const selectedDatesSet = useMemo(() => new Set(selectedDates), [selectedDates])
+
+  const dayColumnsData = useMemo(() => {
+    const map = {}
+    for (const day of selectedDates) {
+      map[day] = { slots: [], blocks: [] }
+    }
+
+    for (const slot of calendarSlots) {
+      const key = toDateKey(slot.date)
+      if (!selectedDatesSet.has(key)) continue
+      map[key].slots.push(slot)
+    }
+    for (const block of calendarBlocks) {
+      const key = toDateKey(block.date)
+      if (!selectedDatesSet.has(key)) continue
+      map[key].blocks.push(block)
+    }
+
+    for (const day of selectedDates) {
+      map[day].slots.sort((a, b) => String(a.startTime).localeCompare(String(b.startTime)))
+    }
+
+    return map
+  }, [calendarSlots, calendarBlocks, selectedDates, selectedDatesSet])
+
+  const kpiItems = useMemo(() => {
+    const slots = calendarSlots.length
+    const blocks = calendarBlocks.length
+    const booked = calendarSlots.reduce((sum, slot) => sum + Number(slot.bookedCount || 0), 0)
+    const capacity = calendarSlots.reduce((sum, slot) => sum + Number(slot.capacity || 0), 0)
+    return [
+      { label: 'Слоты в видимом периоде', value: slots },
+      { label: 'Активные блокировки', value: blocks },
+      { label: 'Занятые места', value: booked },
+      { label: 'Свободные места', value: Math.max(capacity - booked, 0) },
+    ]
+  }, [calendarSlots, calendarBlocks])
 
   const loadTours = useCallback(async () => {
     const data = await authFetch('/api/tours')
@@ -87,14 +168,16 @@ export default function DayManagementPage() {
     setCalendarBlocks((data.dateBlocks || []).filter((row) => row.isActive))
   }, [])
 
-  const loadAll = useCallback(async () => {
+  const refreshCalendarRange = useCallback(async () => {
+    if (!calendarRange.from || !calendarRange.to) return
+    await loadCalendar(calendarRange.from, calendarRange.to)
+  }, [calendarRange.from, calendarRange.to, loadCalendar])
+
+  const loadInitial = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
       await loadTours()
-      if (calendarRange.from && calendarRange.to) {
-        await loadCalendar(calendarRange.from, calendarRange.to)
-      }
     } catch (err) {
       if (err.status === 401 || err.status === 403) {
         clearToken()
@@ -105,56 +188,16 @@ export default function DayManagementPage() {
     } finally {
       setLoading(false)
     }
-  }, [loadTours, loadCalendar, calendarRange, navigate])
+  }, [loadTours, navigate])
 
   useEffect(() => {
     authFetch('/api/admin/me')
-      .then(loadAll)
+      .then(loadInitial)
       .catch(() => {
         clearToken()
         navigate('/login')
       })
-  }, [loadAll, navigate])
-
-  const kpiItems = useMemo(() => {
-    const slots = calendarSlots.length
-    const blocks = calendarBlocks.length
-    const booked = calendarSlots.reduce((sum, slot) => sum + Number(slot.bookedCount || 0), 0)
-    const capacity = calendarSlots.reduce((sum, slot) => sum + Number(slot.capacity || 0), 0)
-    return [
-      { label: 'Слоты в периоде', value: slots },
-      { label: 'Активные блокировки', value: blocks },
-      { label: 'Занятые места', value: booked },
-      { label: 'Свободные места', value: Math.max(capacity - booked, 0) },
-    ]
-  }, [calendarSlots, calendarBlocks])
-
-  const calendarEvents = useMemo(() => {
-    const slotEvents = calendarSlots.map((slot) => ({
-      id: `slot:${slot.id}`,
-      title: `${slot.startTime} · ${slot.tourType.name}`,
-      start: `${toDateKey(slot.date)}T${slot.startTime}`,
-      allDay: false,
-      className: 'fc-event-slot',
-      extendedProps: { kind: 'slot', slot },
-    }))
-
-    const blockEvents = calendarBlocks.map((block) => ({
-      id: `block:${block.id}`,
-      title: `Блокировка${block.tourType ? ` · ${block.tourType.name}` : ''}`,
-      start: toDateKey(block.date),
-      allDay: true,
-      className: 'fc-event-block',
-      extendedProps: { kind: 'block', block },
-    }))
-
-    return [...slotEvents, ...blockEvents]
-  }, [calendarSlots, calendarBlocks])
-
-  const refreshCalendarRange = useCallback(async () => {
-    if (!calendarRange.from || !calendarRange.to) return
-    await loadCalendar(calendarRange.from, calendarRange.to)
-  }, [calendarRange.from, calendarRange.to, loadCalendar])
+  }, [loadInitial, navigate])
 
   const runWithHandling = async (fn, successMessage = '') => {
     setError('')
@@ -169,166 +212,65 @@ export default function DayManagementPage() {
     }
   }
 
-  const createSchedule = async () => {
-    await runWithHandling(async () => {
-      await authFetch('/api/admin/schedules', {
-        method: 'POST',
-        body: JSON.stringify({
-          date: createForm.date,
-          startTime: createForm.startTime,
-          tourTypeId: Number(createForm.tourTypeId),
-          capacity: Number(createForm.capacity),
-          priceBase: Number(createForm.priceBase),
-        }),
-      })
-      setCreateForm(DEFAULT_CREATE)
-    }, 'Слот создан')
-  }
+  const calendarEvents = useMemo(() => {
+    const slotEvents = calendarSlots.map((slot) => ({
+      id: `slot:${slot.id}`,
+      title: `${slot.startTime} · ${slot.tourType.name}`,
+      start: `${toDateKey(slot.date)}T${slot.startTime}`,
+      allDay: false,
+      className: 'fc-event-slot',
+    }))
 
-  const createBulkRange = async () => {
-    const result = await runWithHandling(async () => {
-      return authFetch('/api/admin/schedules/bulk/range', {
-        method: 'POST',
-        body: JSON.stringify({
-          dateFrom: rangeForm.dateFrom,
-          dateTo: rangeForm.dateTo,
-          weekdays: rangeForm.weekdays,
-          times: String(rangeForm.times).split(',').map((v) => v.trim()).filter(Boolean),
-          tourTypeId: Number(rangeForm.tourTypeId),
-          capacity: Number(rangeForm.capacity),
-          priceBase: Number(rangeForm.priceBase),
-          skipExisting: Boolean(rangeForm.skipExisting),
-        }),
-      })
-    })
-    setOperationResult(`Создано: ${result.createdCount}, пропущено существующих: ${result.skippedExisting}, пропущено блокировок: ${result.skippedBlocked}`)
-  }
+    const blockEvents = calendarBlocks.map((block) => ({
+      id: `block:${block.id}`,
+      title: `Блокировка${block.tourType ? ` · ${block.tourType.name}` : ''}`,
+      start: toDateKey(block.date),
+      allDay: true,
+      display: 'background',
+      className: 'fc-event-block',
+    }))
 
-  const createBulkCopy = async () => {
-    const result = await runWithHandling(async () => {
-      return authFetch('/api/admin/schedules/bulk/copy-week', {
-        method: 'POST',
-        body: JSON.stringify({
-          sourceWeekStart: copyForm.sourceWeekStart,
-          weeksForward: Number(copyForm.weeksForward),
-          includeTourTypeIds: copyForm.includeTourTypeIds.length ? copyForm.includeTourTypeIds.map(Number) : undefined,
-          skipExisting: Boolean(copyForm.skipExisting),
-        }),
-      })
-    })
-    setOperationResult(`Создано: ${result.createdCount}, пропущено существующих: ${result.skippedExisting}, пропущено блокировок: ${result.skippedBlocked}`)
-  }
+    return [...slotEvents, ...blockEvents]
+  }, [calendarSlots, calendarBlocks])
 
-  const deleteDay = async () => {
-    if (!deleteDayForm.date) {
-      setError('Выберите дату для удаления')
-      return
+  const setSingleMode = useCallback((date) => {
+    setSelectionMode('single')
+    setSelectedDate(date)
+    setCreateForm((prev) => ({ ...prev, date }))
+    setSingleBlockForm((prev) => ({ ...prev, date }))
+    setDeleteDayForm((prev) => ({ ...prev, date }))
+  }, [])
+
+  const setRangeMode = useCallback((from, to) => {
+    const normalized = normalizeRange(from, to)
+    const days = eachDate(normalized.from, normalized.to)
+    if (days.length > MAX_RANGE_DAYS) {
+      setError(`Максимальный диапазон: ${MAX_RANGE_DAYS} день(дней)`)
+      return false
     }
-    setConfirmState({
-      open: true,
-      title: 'Удаление дня',
-      message: 'Будут удалены все слоты за дату. Активные брони перейдут в отмененные.',
-      confirmLabel: 'Удалить день',
-      danger: true,
-      onConfirm: async () => {
-        setConfirmState((v) => ({ ...v, open: false }))
-        const params = new URLSearchParams({
-          date: deleteDayForm.date,
-          removeBlocks: String(deleteDayForm.removeBlocks),
-        })
-        const result = await runWithHandling(() => authFetch(`/api/admin/schedules/by-date?${params.toString()}`, { method: 'DELETE' }))
-        setOperationResult(`Удалено слотов: ${result.deletedSchedulesCount}, отменено броней: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
-      },
-    })
-  }
 
-  const createDateBlock = async () => {
-    await runWithHandling(async () => {
-      await authFetch('/api/admin/date-blocks', {
-        method: 'POST',
-        body: JSON.stringify({
-          date: blockForm.date,
-          tourTypeId: blockForm.tourTypeId ? Number(blockForm.tourTypeId) : undefined,
-          reason: blockForm.reason || undefined,
-        }),
-      })
-      setBlockForm(DEFAULT_BLOCK)
-    }, 'Блокировка добавлена')
-  }
+    setSelectionMode('range')
+    setSelectedRange(normalized)
+    setRangeActionForm((prev) => ({
+      ...prev,
+      dateFrom: normalized.from,
+      dateTo: normalized.to,
+    }))
+    return true
+  }, [])
 
   const onCalendarDateClick = useCallback((info) => {
     const date = toDateKey(info.date)
-    setCreateForm((prev) => ({ ...prev, date }))
-    setDeleteDayForm((prev) => ({ ...prev, date }))
-    setOperationResult(`Выбрана дата ${date} для операций`)
-  }, [])
+    info.view.calendar.unselect()
+    setSingleMode(date)
+  }, [setSingleMode])
 
-  const onCalendarEventClick = useCallback((info) => {
-    const props = info.event.extendedProps || {}
-    if (props.kind === 'slot') {
-      setSelectedEvent({
-        kind: 'slot',
-        id: props.slot.id,
-        date: toDateKey(props.slot.date),
-        startTime: props.slot.startTime,
-        tourTypeName: props.slot.tourType.name,
-        capacity: props.slot.capacity,
-        priceBase: Number(props.slot.priceBase),
-      })
-      return
-    }
-    if (props.kind === 'block') {
-      setSelectedEvent({
-        kind: 'block',
-        id: props.block.id,
-        date: toDateKey(props.block.date),
-        isActive: props.block.isActive,
-        reason: props.block.reason || '',
-        tourTypeName: props.block.tourType?.name || 'Глобально',
-      })
-    }
-  }, [])
-
-  const updateSelectedSlot = async () => {
-    if (!selectedEvent || selectedEvent.kind !== 'slot') return
-    await runWithHandling(
-      () =>
-        authFetch(`/api/admin/schedules/${selectedEvent.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            capacity: Number(selectedEvent.capacity),
-            priceBase: Number(selectedEvent.priceBase),
-          }),
-        }),
-      'Слот обновлен',
-    )
-    setSelectedEvent(null)
-  }
-
-  const deleteSelectedSlot = async () => {
-    if (!selectedEvent || selectedEvent.kind !== 'slot') return
-    await runWithHandling(() => authFetch(`/api/admin/schedules/${selectedEvent.id}`, { method: 'DELETE' }), 'Слот удален')
-    setSelectedEvent(null)
-  }
-
-  const toggleSelectedBlock = async () => {
-    if (!selectedEvent || selectedEvent.kind !== 'block') return
-    await runWithHandling(
-      () =>
-        authFetch(`/api/admin/date-blocks/${selectedEvent.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ isActive: !selectedEvent.isActive }),
-        }),
-      'Блокировка обновлена',
-    )
-    setSelectedEvent(null)
-  }
-
-  const deleteSelectedBlock = async () => {
-    if (!selectedEvent || selectedEvent.kind !== 'block') return
-    await runWithHandling(() => authFetch(`/api/admin/date-blocks/${selectedEvent.id}`, { method: 'DELETE' }), 'Блокировка удалена')
-    setSelectedEvent(null)
-  }
+  const onCalendarRangeSelect = useCallback((info) => {
+    const from = toDateKey(info.start)
+    const to = toDateKey(new Date(info.end.getTime() - 24 * 60 * 60 * 1000))
+    const ok = setRangeMode(from, to)
+    if (!ok) info.view.calendar.unselect()
+  }, [setRangeMode])
 
   const onCalendarDatesSet = useCallback(async (info) => {
     const from = toDateKey(info.start)
@@ -345,136 +287,506 @@ export default function DayManagementPage() {
     }
   }, [loadCalendar])
 
+  const createSingleSlot = async () => {
+    if (!createForm.date || !createForm.tourTypeId) {
+      setError('Заполните дату и тип экскурсии')
+      return
+    }
+    await runWithHandling(async () => {
+      await authFetch('/api/admin/schedules', {
+        method: 'POST',
+        body: JSON.stringify({
+          date: createForm.date,
+          startTime: createForm.startTime,
+          tourTypeId: Number(createForm.tourTypeId),
+          capacity: Number(createForm.capacity),
+          priceBase: Number(createForm.priceBase),
+        }),
+      })
+    }, 'Слот создан')
+  }
+
+  const createSingleBlock = async () => {
+    if (!singleBlockForm.date) {
+      setError('Выберите дату блокировки')
+      return
+    }
+    await runWithHandling(async () => {
+      await authFetch('/api/admin/date-blocks', {
+        method: 'POST',
+        body: JSON.stringify({
+          date: singleBlockForm.date,
+          tourTypeId: singleBlockForm.tourTypeId ? Number(singleBlockForm.tourTypeId) : undefined,
+          reason: singleBlockForm.reason || undefined,
+        }),
+      })
+      setSingleBlockForm((prev) => ({ ...prev, reason: '' }))
+    }, 'Блокировка добавлена')
+  }
+
+  const unblockSingleDay = async () => {
+    const day = singleBlockForm.date || selectedDate
+    if (!day) {
+      setError('Выберите дату для разблокировки')
+      return
+    }
+
+    const result = await runWithHandling(async () =>
+      authFetch('/api/admin/date-blocks/bulk-range', {
+        method: 'POST',
+        body: JSON.stringify({
+          from: day,
+          to: day,
+          operation: 'deactivate',
+          tourTypeId: singleBlockForm.tourTypeId ? Number(singleBlockForm.tourTypeId) : undefined,
+        }),
+      }),
+    )
+    setOperationResult(`Разблокировано: ${result.affectedCount}`)
+  }
+
+  const askDeleteDay = () => {
+    if (!deleteDayForm.date) {
+      setError('Выберите дату для удаления')
+      return
+    }
+    setConfirmState({
+      open: true,
+      title: 'Удалить день',
+      message: 'Будут удалены все слоты за дату. Активные брони перейдут в отмененные.',
+      confirmLabel: 'Удалить день',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmState((v) => ({ ...v, open: false }))
+        const params = new URLSearchParams({
+          date: deleteDayForm.date,
+          removeBlocks: String(deleteDayForm.removeBlocks),
+        })
+        const result = await runWithHandling(() => authFetch(`/api/admin/schedules/by-date?${params.toString()}`, { method: 'DELETE' }))
+        setOperationResult(`Удалено слотов: ${result.deletedSchedulesCount}, отменено броней: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
+      },
+    })
+  }
+
+  const runRangeCreateSlots = async () => {
+    const normalized = normalizeRange(rangeActionForm.dateFrom, rangeActionForm.dateTo)
+    const days = eachDate(normalized.from, normalized.to)
+    if (!days.length) {
+      setError('Выберите диапазон дат')
+      return
+    }
+    if (days.length > MAX_RANGE_DAYS) {
+      setError(`Максимальный диапазон: ${MAX_RANGE_DAYS} день(дней)`)
+      return
+    }
+    const result = await runWithHandling(async () =>
+      authFetch('/api/admin/schedules/bulk/range', {
+        method: 'POST',
+        body: JSON.stringify({
+          dateFrom: normalized.from,
+          dateTo: normalized.to,
+          weekdays: rangeActionForm.weekdays,
+          times: String(rangeActionForm.times).split(',').map((v) => v.trim()).filter(Boolean),
+          tourTypeId: Number(rangeActionForm.tourTypeId),
+          capacity: Number(rangeActionForm.capacity),
+          priceBase: Number(rangeActionForm.priceBase),
+          skipExisting: Boolean(rangeActionForm.skipExisting),
+        }),
+      }),
+    )
+    setOperationResult(`Создано: ${result.createdCount}, пропущено существующих: ${result.skippedExisting}, пропущено из-за блокировок: ${result.skippedBlocked}`)
+  }
+
+  const runRangeBlocksOperation = async () => {
+    const normalized = normalizeRange(rangeActionForm.dateFrom, rangeActionForm.dateTo)
+    const days = eachDate(normalized.from, normalized.to)
+    if (!days.length) {
+      setError('Выберите диапазон дат')
+      return
+    }
+    if (days.length > MAX_RANGE_DAYS) {
+      setError(`Максимальный диапазон: ${MAX_RANGE_DAYS} день(дней)`)
+      return
+    }
+
+    const result = await runWithHandling(async () =>
+      authFetch('/api/admin/date-blocks/bulk-range', {
+        method: 'POST',
+        body: JSON.stringify({
+          from: normalized.from,
+          to: normalized.to,
+          tourTypeId: rangeActionForm.blockTourTypeId ? Number(rangeActionForm.blockTourTypeId) : undefined,
+          reason: rangeActionForm.blockReason || undefined,
+          operation: rangeActionForm.blockOperation,
+        }),
+      }),
+    )
+    setOperationResult(`Диапазон дней: ${result.daysCount}, затронуто блокировок: ${result.affectedCount}`)
+  }
+
+  const askDeleteRange = () => {
+    const normalized = normalizeRange(rangeActionForm.dateFrom, rangeActionForm.dateTo)
+    const days = eachDate(normalized.from, normalized.to)
+    if (!days.length) {
+      setError('Выберите диапазон дат')
+      return
+    }
+    if (days.length > MAX_RANGE_DAYS) {
+      setError(`Максимальный диапазон: ${MAX_RANGE_DAYS} день(дней)`)
+      return
+    }
+
+    setConfirmState({
+      open: true,
+      title: 'Удалить диапазон',
+      message: `Будут удалены данные за ${days.length} дн. Активные брони перейдут в отмененные.`,
+      confirmLabel: 'Удалить диапазон',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmState((v) => ({ ...v, open: false }))
+        const params = new URLSearchParams({
+          from: normalized.from,
+          to: normalized.to,
+          removeBlocks: String(rangeActionForm.removeBlocks),
+        })
+        const result = await runWithHandling(() => authFetch(`/api/admin/schedules/by-range?${params.toString()}`, { method: 'DELETE' }))
+        setOperationResult(`Дней: ${result.daysCount}, удалено слотов: ${result.deletedSchedulesCount}, отменено броней: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
+      },
+    })
+  }
+
+  const updateSlotDraft = (slotId, field, value) => {
+    setSlotDrafts((prev) => ({
+      ...prev,
+      [slotId]: { ...(prev[slotId] || {}), [field]: value },
+    }))
+  }
+
+  const saveSlotFromColumn = async (slot) => {
+    const draft = slotDrafts[slot.id] || {}
+    const capacity = Number(draft.capacity ?? slot.capacity)
+    const priceBase = Number(draft.priceBase ?? slot.priceBase)
+
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10000) {
+      setError('Вместимость должна быть от 1 до 10000')
+      return
+    }
+    if (!Number.isFinite(priceBase) || priceBase < 0 || priceBase > 100000) {
+      setError('Цена должна быть от 0 до 100000')
+      return
+    }
+
+    await runWithHandling(
+      () =>
+        authFetch(`/api/admin/schedules/${slot.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ capacity, priceBase }),
+        }),
+      'Слот обновлен',
+    )
+  }
+
+  const removeSlotFromColumn = async (slotId) => {
+    await runWithHandling(() => authFetch(`/api/admin/schedules/${slotId}`, { method: 'DELETE' }), 'Слот удален')
+  }
+
+  const toggleBlockFromColumn = async (block) => {
+    await runWithHandling(
+      () =>
+        authFetch(`/api/admin/date-blocks/${block.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ isActive: !block.isActive }),
+        }),
+      'Блокировка обновлена',
+    )
+  }
+
+  const removeBlockFromColumn = async (blockId) => {
+    await runWithHandling(() => authFetch(`/api/admin/date-blocks/${blockId}`, { method: 'DELETE' }), 'Блокировка удалена')
+  }
+
   const logout = () => {
     clearToken()
     navigate('/login')
   }
+
+  const hasSelected = selectedDates.length > 0
 
   return (
     <main className="admin-page">
       <section className="admin-card">
         <PageHeader
           title="Управление днями"
-          subtitle="Планирование слотов и блокировок через интерактивный календарь."
+          subtitle="Календарь слева, действия справа, точечное редактирование внизу."
           actions={
             <>
               <Link to="/bookings">Брони</Link>
               <Link to="/day-management" className="active">Управление днями</Link>
               <Link to="/schedules">Слоты</Link>
               <Link to="/tour-types">Типы экскурсий</Link>
-              <button type="button" className="btn" onClick={loadAll}>Обновить</button>
+              <button type="button" className="btn" onClick={refreshCalendarRange}>Обновить</button>
               <button type="button" className="btn" onClick={logout}>Выход</button>
             </>
           }
         />
 
         <KpiCards items={kpiItems} />
+        <InlineAlert type="success" message={operationResult} onClose={() => setOperationResult('')} autoHideMs={4000} />
+        <InlineAlert type="error" message={error} onClose={() => setError('')} autoHideMs={5000} />
+        {loading && <p>Загрузка...</p>}
 
-        <section className="panel-grid">
-          <CardSection title="Создать слот">
-            <div className="filters-row">
-              <DatePickerField value={createForm.date} onChange={(value) => setCreateForm((v) => ({ ...v, date: value }))} />
-              <TimePickerField value={createForm.startTime} onChange={(value) => setCreateForm((v) => ({ ...v, startTime: value }))} />
-              <select value={createForm.tourTypeId} onChange={(e) => setCreateForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
-                <option value="">Вид экскурсии</option>
-                {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-              <input type="number" min="1" max="10000" value={createForm.capacity} onChange={(e) => setCreateForm((v) => ({ ...v, capacity: e.target.value }))} />
-              <input type="number" min="0" max="100000" value={createForm.priceBase} onChange={(e) => setCreateForm((v) => ({ ...v, priceBase: e.target.value }))} />
-              <button className="btn btn-primary" type="button" onClick={createSchedule}>Создать</button>
+        <section className="day-layout-top">
+          <CardSection title="Календарь" subtitle="Клик по дню - режим дня. Протяжка - режим диапазона." className="day-calendar-card">
+            <div className="calendar-sticky">
+              <CalendarBoard
+                events={calendarEvents}
+                onDateClick={onCalendarDateClick}
+                onRangeSelect={onCalendarRangeSelect}
+                onDatesSet={onCalendarDatesSet}
+                initialView="dayGridMonth"
+              />
             </div>
           </CardSection>
 
-          <CardSection title="Удаление дня" subtitle="Удаляет все слоты даты и отменяет активные брони.">
-            <div className="filters-row">
-              <DatePickerField value={deleteDayForm.date} onChange={(value) => setDeleteDayForm((v) => ({ ...v, date: value }))} />
-              <label className="inline-check">
-                <input type="checkbox" checked={deleteDayForm.removeBlocks} onChange={(e) => setDeleteDayForm((v) => ({ ...v, removeBlocks: e.target.checked }))} />
-                Удалять блокировки даты
-              </label>
-              <button className="btn btn-danger" type="button" onClick={deleteDay}>Удалить день</button>
-            </div>
-          </CardSection>
+          <CardSection
+            title={selectionMode === 'single' ? 'Действия для дня' : 'Действия для диапазона'}
+            subtitle={selectionMode === 'single' ? (selectedDate || 'Выберите день в календаре') : `${selectedRange.from || '...'} - ${selectedRange.to || '...'}`}
+            className="day-actions-card"
+          >
+            {selectionMode === 'single' && (
+              <>
+                <div className="day-actions-group">
+                  <h4>Создать слот</h4>
+                  <div className="filters-row">
+                    <DatePickerField value={createForm.date} onChange={(value) => setCreateForm((v) => ({ ...v, date: value }))} />
+                    <TimePickerField value={createForm.startTime} onChange={(value) => setCreateForm((v) => ({ ...v, startTime: value }))} />
+                    <select value={createForm.tourTypeId} onChange={(e) => setCreateForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
+                      <option value="">Тип экскурсии</option>
+                      {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                    <input type="number" min="1" max="10000" value={createForm.capacity} onChange={(e) => setCreateForm((v) => ({ ...v, capacity: e.target.value }))} placeholder="Мест" />
+                    <input type="number" min="0" max="100000" value={createForm.priceBase} onChange={(e) => setCreateForm((v) => ({ ...v, priceBase: e.target.value }))} placeholder="Цена" />
+                    <button className="btn btn-primary" type="button" onClick={createSingleSlot}>Добавить</button>
+                  </div>
+                </div>
 
-          <CardSection title="Массовое создание: диапазон" className="panel-wide">
-            <div className="filters-row">
-              <DatePickerField value={rangeForm.dateFrom} onChange={(value) => setRangeForm((v) => ({ ...v, dateFrom: value }))} />
-              <DatePickerField value={rangeForm.dateTo} onChange={(value) => setRangeForm((v) => ({ ...v, dateTo: value }))} />
-              <select value={rangeForm.tourTypeId} onChange={(e) => setRangeForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
-                <option value="">Вид экскурсии</option>
-                {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-              <input type="text" value={rangeForm.times} onChange={(e) => setRangeForm((v) => ({ ...v, times: e.target.value }))} placeholder="10:00,12:00,14:00" />
-              <label className="inline-check"><input type="checkbox" checked={rangeForm.skipExisting} onChange={(e) => setRangeForm((v) => ({ ...v, skipExisting: e.target.checked }))} />Пропускать существующие</label>
-              <button className="btn btn-primary" type="button" onClick={createBulkRange}>Создать массово</button>
-            </div>
-            <div className="weekday-row">
-              {[1, 2, 3, 4, 5, 6, 7].map((day) => (
-                <label key={day} className="inline-check">
-                  <input
-                    type="checkbox"
-                    checked={rangeForm.weekdays.includes(day)}
-                    onChange={(e) => setRangeForm((v) => ({
-                      ...v,
-                      weekdays: e.target.checked ? [...v.weekdays, day].sort((a, b) => a - b) : v.weekdays.filter((x) => x !== day),
-                    }))}
-                  />
-                  {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][day - 1]}
-                </label>
-              ))}
-            </div>
-          </CardSection>
+                <div className="day-actions-group">
+                  <h4>Блокировка дня</h4>
+                  <div className="filters-row">
+                    <DatePickerField value={singleBlockForm.date} onChange={(value) => setSingleBlockForm((v) => ({ ...v, date: value }))} />
+                    <select value={singleBlockForm.tourTypeId} onChange={(e) => setSingleBlockForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
+                      <option value="">Глобально</option>
+                      {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                    <input type="text" value={singleBlockForm.reason} onChange={(e) => setSingleBlockForm((v) => ({ ...v, reason: e.target.value }))} placeholder="Причина" />
+                    <button className="btn btn-primary" type="button" onClick={createSingleBlock}>Заблокировать</button>
+                    <button className="btn" type="button" onClick={unblockSingleDay}>Разблокировать</button>
+                  </div>
+                </div>
 
-          <CardSection title="Массовое создание: копирование недели">
-            <div className="filters-row">
-              <DatePickerField value={copyForm.sourceWeekStart} onChange={(value) => setCopyForm((v) => ({ ...v, sourceWeekStart: value }))} />
-              <input type="number" min="1" max="52" value={copyForm.weeksForward} onChange={(e) => setCopyForm((v) => ({ ...v, weeksForward: e.target.value }))} />
-              <label className="inline-check"><input type="checkbox" checked={copyForm.skipExisting} onChange={(e) => setCopyForm((v) => ({ ...v, skipExisting: e.target.checked }))} />Пропускать существующие</label>
-              <button className="btn btn-primary" type="button" onClick={createBulkCopy}>Копировать неделю</button>
-            </div>
-            <div className="weekday-row">
-              {tourTypes.map((type) => (
-                <label key={type.id} className="inline-check">
-                  <input
-                    type="checkbox"
-                    checked={copyForm.includeTourTypeIds.includes(type.id)}
-                    onChange={(e) => setCopyForm((v) => ({
-                      ...v,
-                      includeTourTypeIds: e.target.checked ? [...v.includeTourTypeIds, type.id] : v.includeTourTypeIds.filter((x) => x !== type.id),
-                    }))}
-                  />
-                  {type.name}
-                </label>
-              ))}
-            </div>
-          </CardSection>
+                <div className="day-actions-group">
+                  <h4>Удаление дня</h4>
+                  <div className="filters-row">
+                    <DatePickerField value={deleteDayForm.date} onChange={(value) => setDeleteDayForm((v) => ({ ...v, date: value }))} />
+                    <label className="inline-check">
+                      <input type="checkbox" checked={deleteDayForm.removeBlocks} onChange={(e) => setDeleteDayForm((v) => ({ ...v, removeBlocks: e.target.checked }))} />
+                      Удалять блокировки
+                    </label>
+                    <button className="btn btn-danger" type="button" onClick={askDeleteDay}>Удалить день</button>
+                  </div>
+                </div>
+              </>
+            )}
 
-          <CardSection title="Блокировки дат">
-            <div className="filters-row">
-              <DatePickerField value={blockForm.date} onChange={(value) => setBlockForm((v) => ({ ...v, date: value }))} />
-              <select value={blockForm.tourTypeId} onChange={(e) => setBlockForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
-                <option value="">Глобально</option>
-                {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-              <input type="text" value={blockForm.reason} onChange={(e) => setBlockForm((v) => ({ ...v, reason: e.target.value }))} placeholder="Причина" />
-              <button className="btn btn-primary" type="button" onClick={createDateBlock}>Добавить блокировку</button>
-            </div>
-          </CardSection>
+            {selectionMode === 'range' && (
+              <>
+                <div className="day-actions-group">
+                  <h4>Массовое создание слотов</h4>
+                  <div className="filters-row">
+                    <DatePickerField value={rangeActionForm.dateFrom} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateFrom: value }))} />
+                    <DatePickerField value={rangeActionForm.dateTo} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateTo: value }))} />
+                    <select value={rangeActionForm.tourTypeId} onChange={(e) => setRangeActionForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
+                      <option value="">Тип экскурсии</option>
+                      {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                    <input type="text" value={rangeActionForm.times} onChange={(e) => setRangeActionForm((v) => ({ ...v, times: e.target.value }))} placeholder="10:00,12:00,14:00" />
+                    <input type="number" min="1" max="10000" value={rangeActionForm.capacity} onChange={(e) => setRangeActionForm((v) => ({ ...v, capacity: e.target.value }))} placeholder="Мест" />
+                    <input type="number" min="0" max="100000" value={rangeActionForm.priceBase} onChange={(e) => setRangeActionForm((v) => ({ ...v, priceBase: e.target.value }))} placeholder="Цена" />
+                    <label className="inline-check">
+                      <input type="checkbox" checked={rangeActionForm.skipExisting} onChange={(e) => setRangeActionForm((v) => ({ ...v, skipExisting: e.target.checked }))} />
+                      Пропускать существующие
+                    </label>
+                    <button className="btn btn-primary" type="button" onClick={runRangeCreateSlots}>Создать в диапазоне</button>
+                  </div>
+                  <div className="weekday-row">
+                    {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+                      <label key={day} className="inline-check">
+                        <input
+                          type="checkbox"
+                          checked={rangeActionForm.weekdays.includes(day)}
+                          onChange={(e) =>
+                            setRangeActionForm((v) => ({
+                              ...v,
+                              weekdays: e.target.checked
+                                ? [...v.weekdays, day].sort((a, b) => a - b)
+                                : v.weekdays.filter((x) => x !== day),
+                            }))
+                          }
+                        />
+                        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][day - 1]}
+                      </label>
+                    ))}
+                  </div>
+                </div>
 
-          <CardSection title="Календарь" className="panel-wide" subtitle="Клик по дню — подготовка создания. Клик по событию — быстрые действия.">
-            <CalendarBoard
-              events={calendarEvents}
-              onDateClick={onCalendarDateClick}
-              onEventClick={onCalendarEventClick}
-              onDatesSet={onCalendarDatesSet}
-              initialView="dayGridMonth"
-            />
+                <div className="day-actions-group">
+                  <h4>Массовые блокировки</h4>
+                  <div className="filters-row">
+                    <select value={rangeActionForm.blockOperation} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockOperation: e.target.value }))}>
+                      <option value="create">Создать блокировки</option>
+                      <option value="deactivate">Деактивировать блокировки</option>
+                      <option value="delete">Удалить блокировки</option>
+                    </select>
+                    <select value={rangeActionForm.blockTourTypeId} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockTourTypeId: e.target.value }))}>
+                      <option value="">Глобально</option>
+                      {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                    <input type="text" value={rangeActionForm.blockReason} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockReason: e.target.value }))} placeholder="Причина (для создания)" />
+                    <button className="btn btn-primary" type="button" onClick={runRangeBlocksOperation}>Применить</button>
+                  </div>
+                </div>
+
+                <div className="day-actions-group">
+                  <h4>Удаление диапазона</h4>
+                  <div className="filters-row">
+                    <label className="inline-check">
+                      <input type="checkbox" checked={rangeActionForm.removeBlocks} onChange={(e) => setRangeActionForm((v) => ({ ...v, removeBlocks: e.target.checked }))} />
+                      Удалять блокировки
+                    </label>
+                    <button className="btn btn-danger" type="button" onClick={askDeleteRange}>Удалить диапазон</button>
+                  </div>
+                </div>
+              </>
+            )}
           </CardSection>
         </section>
 
-        <InlineAlert type="success" message={operationResult} />
-        <InlineAlert type="error" message={error} />
-        {loading && <p>Загрузка...</p>}
+        <CardSection
+          title={selectionMode === 'single' ? 'Расписание выбранного дня' : 'Расписание выбранного диапазона'}
+          subtitle={selectionMode === 'single' ? (selectedDate || 'Сначала выберите день в календаре') : `Выбрано дней: ${selectedDates.length}`}
+          className="day-layout-bottom"
+        >
+          {!hasSelected && <p className="admin-sub">Выберите день или диапазон в календаре.</p>}
+
+          {hasSelected && selectionMode === 'single' && (
+            <>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Время</th>
+                      <th>Тип</th>
+                      <th>Забронировано</th>
+                      <th>Вместимость</th>
+                      <th>Свободно</th>
+                      <th>Цена</th>
+                      <th>Действия</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(dayColumnsData[selectedDate]?.slots || []).map((slot) => {
+                      const draft = slotDrafts[slot.id] || {}
+                      const capacity = Number(draft.capacity ?? slot.capacity)
+                      return (
+                        <tr key={slot.id}>
+                          <td>{slot.startTime}</td>
+                          <td>{slot.tourType.name}</td>
+                          <td>{slot.bookedCount}</td>
+                          <td><input type="number" min="1" max="10000" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} /></td>
+                          <td>{Math.max(capacity - Number(slot.bookedCount || 0), 0)}</td>
+                          <td><input type="number" min="0" max="100000" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} /></td>
+                          <td className="actions">
+                            <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
+                            <button className="btn btn-danger" type="button" onClick={() => removeSlotFromColumn(slot.id)}>Удалить</button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                {!dayColumnsData[selectedDate]?.slots?.length && <p className="admin-sub">Нет слотов на выбранный день.</p>}
+              </div>
+
+              <div className="day-actions-group">
+                <h4>Блокировки дня</h4>
+                {!dayColumnsData[selectedDate]?.blocks?.length && <p className="admin-sub">Нет блокировок на выбранный день.</p>}
+                {(dayColumnsData[selectedDate]?.blocks || []).map((block) => (
+                  <div key={block.id} className="range-slot-card">
+                    <p>{block.tourType ? block.tourType.name : 'Глобально'}</p>
+                    {block.reason && <p className="admin-sub">{block.reason}</p>}
+                    <div className="filters-row">
+                      <button type="button" className="btn" onClick={() => toggleBlockFromColumn(block)}>
+                        {block.isActive ? 'Деактивировать' : 'Активировать'}
+                      </button>
+                      <button type="button" className="btn btn-danger" onClick={() => removeBlockFromColumn(block.id)}>Удалить</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {hasSelected && selectionMode === 'range' && (
+            <section className="range-columns-board">
+              {selectedDates.map((day) => {
+                const data = dayColumnsData[day] || { slots: [], blocks: [] }
+                return (
+                  <article key={day} className="range-day-column">
+                    <h4>{formatDateLabel(day)}</h4>
+
+                    <div className="range-day-section">
+                      <strong>Слоты</strong>
+                      {!data.slots.length && <p className="admin-sub">Нет слотов</p>}
+                      {data.slots.map((slot) => {
+                        const draft = slotDrafts[slot.id] || {}
+                        return (
+                          <div key={slot.id} className="range-slot-card">
+                            <p>{slot.startTime} · {slot.tourType.name}</p>
+                            <div className="filters-row">
+                              <input type="number" min="1" max="10000" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} />
+                              <input type="number" min="0" max="100000" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} />
+                            </div>
+                            <div className="filters-row">
+                              <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
+                              <button className="btn btn-danger" type="button" onClick={() => removeSlotFromColumn(slot.id)}>Удалить</button>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+
+                    <div className="range-day-section">
+                      <strong>Блокировки</strong>
+                      {!data.blocks.length && <p className="admin-sub">Нет блокировок</p>}
+                      {data.blocks.map((block) => (
+                        <div key={block.id} className="range-slot-card">
+                          <p>{block.tourType ? block.tourType.name : 'Глобально'}</p>
+                          {block.reason && <p className="admin-sub">{block.reason}</p>}
+                          <div className="filters-row">
+                            <button type="button" className="btn" onClick={() => toggleBlockFromColumn(block)}>
+                              {block.isActive ? 'Деактивировать' : 'Активировать'}
+                            </button>
+                            <button type="button" className="btn btn-danger" onClick={() => removeBlockFromColumn(block.id)}>Удалить</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </article>
+                )
+              })}
+            </section>
+          )}
+        </CardSection>
       </section>
 
       <ConfirmDialog
@@ -486,40 +798,6 @@ export default function DayManagementPage() {
         onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}
         onCancel={() => setConfirmState((v) => ({ ...v, open: false }))}
       />
-
-      {selectedEvent?.kind === 'slot' && (
-        <div className="modal-backdrop">
-          <section className="modal-card modal-sm">
-            <h3>Слот {selectedEvent.startTime}</h3>
-            <p className="admin-sub">{selectedEvent.date} · {selectedEvent.tourTypeName}</p>
-            <div className="filters-row">
-              <input type="number" min="1" max="10000" value={selectedEvent.capacity} onChange={(e) => setSelectedEvent((v) => ({ ...v, capacity: e.target.value }))} />
-              <input type="number" min="0" max="100000" value={selectedEvent.priceBase} onChange={(e) => setSelectedEvent((v) => ({ ...v, priceBase: e.target.value }))} />
-            </div>
-            <div className="filters-row">
-              <button type="button" className="btn btn-primary" onClick={updateSelectedSlot}>Сохранить</button>
-              <button type="button" className="btn btn-danger" onClick={deleteSelectedSlot}>Удалить слот</button>
-              <button type="button" className="btn" onClick={() => setSelectedEvent(null)}>Закрыть</button>
-            </div>
-          </section>
-        </div>
-      )}
-
-      {selectedEvent?.kind === 'block' && (
-        <div className="modal-backdrop">
-          <section className="modal-card modal-sm">
-            <h3>Блокировка даты</h3>
-            <p className="admin-sub">{selectedEvent.date} · {selectedEvent.tourTypeName}</p>
-            <div className="filters-row">
-              <button type="button" className="btn" onClick={toggleSelectedBlock}>
-                {selectedEvent.isActive ? 'Отключить' : 'Включить'}
-              </button>
-              <button type="button" className="btn btn-danger" onClick={deleteSelectedBlock}>Удалить блокировку</button>
-              <button type="button" className="btn" onClick={() => setSelectedEvent(null)}>Закрыть</button>
-            </div>
-          </section>
-        </div>
-      )}
     </main>
   )
 }
