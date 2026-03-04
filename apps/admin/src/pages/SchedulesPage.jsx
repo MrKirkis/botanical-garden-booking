@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { authFetch, clearToken } from '../lib/auth'
-import PageHeader from '../components/admin/PageHeader'
 import KpiCards from '../components/admin/KpiCards'
 import CardSection from '../components/admin/CardSection'
 import InlineAlert from '../components/admin/InlineAlert'
 import DatePickerField from '../components/admin/DatePickerField'
 import ConfirmDialog from '../components/admin/ConfirmDialog'
+import AdminShell from '../components/admin/AdminShell'
 
 function localDateKey(value) {
   const d = new Date(value)
@@ -138,22 +138,18 @@ export default function SchedulesPage() {
   }
 
   return (
-    <main className="admin-page">
-      <section className="admin-card">
-        <PageHeader
-          title="Слоты"
-          subtitle="Управление существующими слотами по дате и типу экскурсии."
-          actions={
-            <>
-              <Link to="/bookings">Брони</Link>
-              <Link to="/day-management">Управление днями</Link>
-              <Link to="/schedules" className="active">Слоты</Link>
-              <Link to="/tour-types">Типы экскурсий</Link>
-              <button className="btn" type="button" onClick={loadAll}>Обновить</button>
-              <button className="btn" type="button" onClick={logout}>Выход</button>
-            </>
-          }
-        />
+    <AdminShell
+      title="Слоты"
+      subtitle="Управление существующими слотами по дате и типу экскурсии."
+      activeRoute="schedules"
+      actions={
+        <>
+          <button className="btn" type="button" onClick={loadAll}>Обновить</button>
+          <button className="btn" type="button" onClick={logout}>Выход</button>
+        </>
+      }
+    >
+      <section className="admin-workspace">
 
         <KpiCards items={kpiItems} />
 
@@ -221,6 +217,6 @@ export default function SchedulesPage() {
         onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}
         onCancel={() => setConfirmState((v) => ({ ...v, open: false }))}
       />
-    </main>
+    </AdminShell>
   )
 }

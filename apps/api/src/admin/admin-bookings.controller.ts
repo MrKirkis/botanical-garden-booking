@@ -26,20 +26,48 @@ export class AdminBookingsController {
 
   @Get()
   async bookings(@Query() query: BookingQueryDto) {
-    const where: Record<string, unknown> = {}
+    const andConditions: Record<string, unknown>[] = []
+    const todayStart = new Date()
+    todayStart.setHours(0, 0, 0, 0)
 
-    if (query.status) where.status = query.status
+    if (query.status) andConditions.push({ status: query.status })
 
     if (query.date) {
       const range = dayRangeLocal(query.date)
-      where.schedule = {
-        date: {
-          gte: range.start,
-          lte: range.end,
+      andConditions.push({
+        schedule: {
+          date: {
+            gte: range.start,
+            lte: range.end,
+          },
         },
-      }
+      })
     }
-    if (query.scheduleId) where.scheduleId = query.scheduleId
+
+    if (query.scheduleId) andConditions.push({ scheduleId: query.scheduleId })
+
+    if (query.scope === 'ARCHIVE') {
+      andConditions.push({
+        OR: [
+          { isArchived: true },
+          { status: 'CANCELED' },
+          { schedule: { date: { lt: todayStart } } },
+        ],
+      })
+    } else {
+      andConditions.push(
+        { isArchived: false },
+        { status: { not: 'CANCELED' } },
+        {
+          OR: [
+            { schedule: null },
+            { schedule: { date: { gte: todayStart } } },
+          ],
+        },
+      )
+    }
+
+    const where = andConditions.length ? { AND: andConditions } : {}
 
     const items = await this.prisma.booking.findMany({
       where,
@@ -73,6 +101,12 @@ export class AdminBookingsController {
     const nextVisitType = body.visitType ?? booking.visitType
     const targetScheduleId = body.scheduleId ?? booking.scheduleId ?? null
     const allowTourTypeChange = Boolean(body.allowTourTypeChange)
+    const archivePatch = body.isArchived === undefined
+      ? {}
+      : {
+          isArchived: body.isArchived,
+          archivedAt: body.isArchived ? new Date() : null,
+        }
 
     const item = await this.prisma.$transaction(async (tx) => {
       if (!targetScheduleId) {
@@ -82,6 +116,7 @@ export class AdminBookingsController {
             fullName: body.fullName?.trim() ?? booking.fullName,
             phone: body.phone?.trim() ?? booking.phone,
             status: body.status ?? booking.status,
+            ...archivePatch,
           },
           include: { schedule: { include: { tourType: true } } },
         })
@@ -122,6 +157,7 @@ export class AdminBookingsController {
             status: body.status ?? booking.status,
             scheduleId: targetSchedule.id,
             totalPrice,
+            ...archivePatch,
           },
           include: { schedule: { include: { tourType: true } } },
         })
@@ -190,6 +226,7 @@ export class AdminBookingsController {
           status: body.status ?? booking.status,
           scheduleId: targetSchedule.id,
           totalPrice,
+          ...archivePatch,
         },
         include: { schedule: { include: { tourType: true } } },
       })

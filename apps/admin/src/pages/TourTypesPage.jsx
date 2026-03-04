@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { authFetch, clearToken } from '../lib/auth'
-import PageHeader from '../components/admin/PageHeader'
 import KpiCards from '../components/admin/KpiCards'
 import CardSection from '../components/admin/CardSection'
 import InlineAlert from '../components/admin/InlineAlert'
 import ConfirmDialog from '../components/admin/ConfirmDialog'
+import AdminShell from '../components/admin/AdminShell'
 
 const EMPTY_FORM = {
   id: null,
@@ -154,22 +154,18 @@ export default function TourTypesPage() {
   }
 
   return (
-    <main className="admin-page">
-      <section className="admin-card">
-        <PageHeader
-          title="Типы экскурсий"
-          subtitle="Создание, редактирование и управление активностью типов."
-          actions={
-            <>
-              <Link to="/bookings">Брони</Link>
-              <Link to="/day-management">Управление днями</Link>
-              <Link to="/schedules">Слоты</Link>
-              <Link to="/tour-types" className="active">Типы экскурсий</Link>
-              <button type="button" className="btn" onClick={load}>Обновить</button>
-              <button type="button" className="btn" onClick={logout}>Выход</button>
-            </>
-          }
-        />
+    <AdminShell
+      title="Типы экскурсий"
+      subtitle="Создание, редактирование и управление активностью типов."
+      activeRoute="tour-types"
+      actions={
+        <>
+          <button type="button" className="btn" onClick={load}>Обновить</button>
+          <button type="button" className="btn" onClick={logout}>Выход</button>
+        </>
+      }
+    >
+      <section className="admin-workspace">
 
         <KpiCards items={kpiItems} />
 
@@ -242,6 +238,6 @@ export default function TourTypesPage() {
         onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}
         onCancel={() => setConfirmState((v) => ({ ...v, open: false }))}
       />
-    </main>
+    </AdminShell>
   )
 }

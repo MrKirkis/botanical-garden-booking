@@ -43,6 +43,11 @@ export class UpdateBookingDto {
   @Type(() => Boolean)
   @IsBoolean()
   allowTourTypeChange?: boolean
+
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  isArchived?: boolean
 }
 
 export class BookingQueryDto {
@@ -58,6 +63,10 @@ export class BookingQueryDto {
   @IsString()
   @MinLength(1)
   scheduleId?: string
+
+  @IsOptional()
+  @IsIn(['ACTIVE', 'ARCHIVE'])
+  scope?: 'ACTIVE' | 'ARCHIVE'
 }
 
 export class BulkBookingStatusDto {

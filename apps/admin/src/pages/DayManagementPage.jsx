@@ -1,7 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { authFetch, clearToken } from '../lib/auth'
-import PageHeader from '../components/admin/PageHeader'
 import KpiCards from '../components/admin/KpiCards'
 import CardSection from '../components/admin/CardSection'
 import InlineAlert from '../components/admin/InlineAlert'
@@ -9,6 +8,7 @@ import ConfirmDialog from '../components/admin/ConfirmDialog'
 import DatePickerField from '../components/admin/DatePickerField'
 import TimePickerField from '../components/admin/TimePickerField'
 import CalendarBoard from '../components/admin/CalendarBoard'
+import AdminShell from '../components/admin/AdminShell'
 
 const MAX_RANGE_DAYS = 31
 
@@ -539,22 +539,18 @@ export default function DayManagementPage() {
   }
 
   return (
-    <main className="admin-page">
-      <section className="admin-card">
-        <PageHeader
-          title="Управление днями"
-          subtitle="Календарь слева, действия справа, точечное редактирование внизу."
-          actions={
-            <>
-              <Link to="/bookings">Брони</Link>
-              <Link to="/day-management" className="active">Управление днями</Link>
-              <Link to="/schedules">Слоты</Link>
-              <Link to="/tour-types">Типы экскурсий</Link>
-              <button type="button" className="btn" onClick={refreshCalendarRange}>Обновить</button>
-              <button type="button" className="btn" onClick={logout}>Выход</button>
-            </>
-          }
-        />
+    <AdminShell
+      title="Управление днями"
+      subtitle="Календарь слева, действия справа, точечное редактирование внизу."
+      activeRoute="day-management"
+      actions={
+        <>
+          <button type="button" className="btn" onClick={refreshCalendarRange}>Обновить</button>
+          <button type="button" className="btn" onClick={logout}>Выход</button>
+        </>
+      }
+    >
+      <section className="admin-workspace">
 
         <KpiCards items={kpiItems} />
         <InlineAlert type="success" message={operationResult} onClose={() => setOperationResult('')} autoHideMs={4000} />
@@ -562,7 +558,7 @@ export default function DayManagementPage() {
         {loading && <p>Загрузка...</p>}
 
         <section className="day-layout-top">
-          <CardSection title="Календарь" subtitle="Клик по дню - режим дня. Протяжка - режим диапазона." className="day-calendar-card">
+          <CardSection title="Календарь" subtitle="Клик по дню - режим дня. Выделить несколько дней - режим диапазона." className="day-calendar-card">
             <div className="calendar-sticky">
               <CalendarBoard
                 events={calendarEvents}
@@ -857,6 +853,6 @@ export default function DayManagementPage() {
         onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}
         onCancel={() => setConfirmState((v) => ({ ...v, open: false }))}
       />
-    </main>
+    </AdminShell>
   )
 }

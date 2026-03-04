@@ -1,18 +1,23 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { authFetch, clearToken } from '../lib/auth'
-import PageHeader from '../components/admin/PageHeader'
 import KpiCards from '../components/admin/KpiCards'
 import CardSection from '../components/admin/CardSection'
 import InlineAlert from '../components/admin/InlineAlert'
 import ConfirmDialog from '../components/admin/ConfirmDialog'
 import DatePickerField from '../components/admin/DatePickerField'
+import PageHeader from '../components/admin/PageHeader'
+import AdminShell from '../components/admin/AdminShell'
 
 const STATUS_LIST = ['', 'PENDING', 'CONFIRMED', 'CANCELED']
 const STATUS_LABEL = {
   PENDING: 'Ожидает',
   CONFIRMED: 'Подтверждена',
   CANCELED: 'Отменена',
+}
+const SCOPE_LABEL = {
+  ACTIVE: 'Активные',
+  ARCHIVE: 'Архив',
 }
 
 const EMPTY_EDITOR = {
@@ -43,6 +48,7 @@ export default function BookingsPage() {
   const [status, setStatus] = useState('')
   const [date, setDate] = useState('')
   const [search, setSearch] = useState('')
+  const [scope, setScope] = useState('ACTIVE')
   const [selectedIds, setSelectedIds] = useState([])
   const [editor, setEditor] = useState(EMPTY_EDITOR)
   const [editing, setEditing] = useState(false)
@@ -59,6 +65,7 @@ export default function BookingsPage() {
 
     try {
       const params = new URLSearchParams()
+      params.set('scope', scope)
       if (status) params.set('status', status)
       if (date) params.set('date', date)
       const query = params.toString()
@@ -76,7 +83,7 @@ export default function BookingsPage() {
     } finally {
       setLoading(false)
     }
-  }, [status, date, navigate])
+  }, [scope, status, date, navigate])
 
   useEffect(() => {
     authFetch('/api/admin/me')
@@ -112,6 +119,11 @@ export default function BookingsPage() {
     () => visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id)),
     [visibleIds, selectedIds],
   )
+
+  useEffect(() => {
+    const visibleSet = new Set(visibleIds)
+    setSelectedIds((prev) => prev.filter((id) => visibleSet.has(id)))
+  }, [visibleIds])
 
   const toggleSelectAllVisible = () => {
     setSelectedIds((prev) => {
@@ -227,6 +239,41 @@ export default function BookingsPage() {
     }
   }
 
+  const setBookingArchived = async (id, nextArchived) => {
+    setError('')
+    try {
+      await authFetch(`/api/admin/bookings/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isArchived: nextArchived }),
+      })
+      setMessage(nextArchived ? 'Бронь отправлена в архив' : 'Бронь возвращена из архива')
+      await load()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const applyBulkArchive = async (nextArchived) => {
+    if (!selectedIds.length) {
+      setError('Выберите хотя бы одну бронь')
+      return
+    }
+
+    setError('')
+    try {
+      await Promise.all(
+        selectedIds.map((id) => authFetch(`/api/admin/bookings/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ isArchived: nextArchived }),
+        })),
+      )
+      setMessage(nextArchived ? 'Выбранные брони отправлены в архив' : 'Выбранные брони возвращены из архива')
+      await load()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   const askBulkCancel = () => {
     setConfirmState({
       open: true,
@@ -255,30 +302,73 @@ export default function BookingsPage() {
     })
   }
 
+  const askArchive = (id) => {
+    setConfirmState({
+      open: true,
+      title: 'Перенести бронь в архив',
+      message: 'Бронь будет скрыта из активных и попадет во вкладку «Архив».',
+      confirmLabel: 'В архив',
+      danger: false,
+      onConfirm: async () => {
+        setConfirmState((v) => ({ ...v, open: false }))
+        await setBookingArchived(id, true)
+      },
+    })
+  }
+
+  const askBulkArchive = () => {
+    setConfirmState({
+      open: true,
+      title: 'Массовое архивирование',
+      message: `Перенести в архив выбранные брони: ${selectedIds.length}?`,
+      confirmLabel: 'В архив',
+      danger: false,
+      onConfirm: async () => {
+        setConfirmState((v) => ({ ...v, open: false }))
+        await applyBulkArchive(true)
+      },
+    })
+  }
+
   const logout = () => {
     clearToken()
     navigate('/login')
   }
 
   return (
-    <main className="admin-page">
-      <section className="admin-card">
-        <PageHeader
-          title="Брони"
-          subtitle="Поиск, фильтрация, редактирование и перенос бронирований между слотами."
-          actions={
-            <>
-              <Link to="/bookings" className="active">Брони</Link>
-              <Link to="/day-management">Управление днями</Link>
-              <Link to="/schedules">Слоты</Link>
-              <Link to="/tour-types">Типы экскурсий</Link>
-              <button type="button" className="btn" onClick={load}>Обновить</button>
-              <button type="button" className="btn" onClick={logout}>Выход</button>
-            </>
-          }
-        />
+    <AdminShell
+      title="Брони"
+      subtitle="Поиск, фильтрация, редактирование и перенос бронирований между слотами."
+      activeRoute="bookings"
+      actions={
+        <>
+          <button type="button" className="btn" onClick={load}>Обновить</button>
+          <button type="button" className="btn" onClick={logout}>Выход</button>
+        </>
+      }
+    >
+      <section className="admin-workspace">
 
         <KpiCards items={kpiItems} />
+
+        <CardSection title="Режим списка">
+          <div className="filters-row">
+            {Object.entries(SCOPE_LABEL).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`btn${scope === value ? ' btn-primary' : ''}`}
+                onClick={() => setScope(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="admin-sub">
+            Автоматически в архив попадают: брони со статусом «Отменена» и брони со слотом на дату раньше сегодняшней.
+            Вручную отправить в архив можно кнопкой «В архив».
+          </p>
+        </CardSection>
 
         <CardSection title="Фильтры и поиск">
           <div className="filters-row filters-row--wide">
@@ -298,6 +388,12 @@ export default function BookingsPage() {
             <button className="btn" type="button" disabled={!selectedIds.length} onClick={() => applyBulkStatus('PENDING')}>В ожидание</button>
             <button className="btn btn-success" type="button" disabled={!selectedIds.length} onClick={() => applyBulkStatus('CONFIRMED')}>Подтвердить</button>
             <button className="btn btn-danger" type="button" disabled={!selectedIds.length} onClick={askBulkCancel}>Отменить</button>
+            {scope === 'ACTIVE' && (
+              <button className="btn" type="button" disabled={!selectedIds.length} onClick={askBulkArchive}>В архив</button>
+            )}
+            {scope === 'ARCHIVE' && (
+              <button className="btn" type="button" disabled={!selectedIds.length} onClick={() => applyBulkArchive(false)}>Вернуть из архива</button>
+            )}
           </div>
         </CardSection>
 
@@ -340,6 +436,8 @@ export default function BookingsPage() {
                         <button className="btn" type="button" onClick={() => setBookingStatus(item.id, 'PENDING')}>В ожидание</button>
                         <button className="btn btn-success" type="button" onClick={() => setBookingStatus(item.id, 'CONFIRMED')}>Подтвердить</button>
                         <button className="btn btn-danger" type="button" onClick={() => askCancel(item.id)}>Отменить</button>
+                        {scope === 'ACTIVE' && <button className="btn" type="button" onClick={() => askArchive(item.id)}>В архив</button>}
+                        {scope === 'ARCHIVE' && <button className="btn" type="button" onClick={() => setBookingArchived(item.id, false)}>Вернуть</button>}
                       </td>
                     </tr>
                   ))}
@@ -448,6 +546,6 @@ export default function BookingsPage() {
         onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}
         onCancel={() => setConfirmState((v) => ({ ...v, open: false }))}
       />
-    </main>
+    </AdminShell>
   )
 }

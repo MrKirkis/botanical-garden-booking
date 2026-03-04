@@ -77,6 +77,8 @@ model Booking {
   visitType      VisitType      @default(STANDARD)
   totalPrice     Decimal        @db.Decimal(10, 2)
   status         BookingStatus  @default(PENDING)
+  isArchived     Boolean        @default(false)
+  archivedAt     DateTime?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
@@ -84,6 +86,7 @@ model Booking {
   schedule   TourSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
 
   @@index([scheduleId, status])
+  @@index([isArchived])
   @@index([phone])
 }
 
