@@ -121,9 +121,6 @@ export class AdminTourTypesController {
         })
         canceledBookingsCount = active.count
 
-        await tx.booking.deleteMany({
-          where: { scheduleId: { in: scheduleIds } },
-        })
       }
 
       const deletedDateBlocks = await tx.dateBlock.deleteMany({ where: { tourTypeId: id } })

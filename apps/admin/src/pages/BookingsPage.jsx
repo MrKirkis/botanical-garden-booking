@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { authFetch, clearToken } from '../lib/auth'
 import PageHeader from '../components/admin/PageHeader'
@@ -32,6 +32,7 @@ function formatDateTime(value) {
 }
 
 function formatSchedule(value, startTime) {
+  if (!value || !startTime) return 'Удаленный слот'
   const day = new Date(value).toLocaleDateString('ru-RU')
   return `${day} ${startTime}`
 }
@@ -42,6 +43,7 @@ export default function BookingsPage() {
   const [status, setStatus] = useState('')
   const [date, setDate] = useState('')
   const [search, setSearch] = useState('')
+  const [selectedIds, setSelectedIds] = useState([])
   const [editor, setEditor] = useState(EMPTY_EDITOR)
   const [editing, setEditing] = useState(false)
   const [candidateSlots, setCandidateSlots] = useState([])
@@ -63,6 +65,7 @@ export default function BookingsPage() {
 
       const data = await authFetch(`/api/admin/bookings${query ? `?${query}` : ''}`)
       setItems(data.items || [])
+      setSelectedIds([])
     } catch (err) {
       if (err.status === 401 || err.status === 403) {
         clearToken()
@@ -104,7 +107,28 @@ export default function BookingsPage() {
     ]
   }, [items])
 
+  const visibleIds = useMemo(() => filteredItems.map((item) => item.id), [filteredItems])
+  const allVisibleSelected = useMemo(
+    () => visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id)),
+    [visibleIds, selectedIds],
+  )
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      if (allVisibleSelected) return prev.filter((id) => !visibleIds.includes(id))
+      return [...new Set([...prev, ...visibleIds])]
+    })
+  }
+
+  const toggleRow = (id) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
   const loadCandidates = useCallback(async (booking, allowTypeChange = false) => {
+    if (!booking.schedule?.id) {
+      setCandidateSlots([])
+      return
+    }
     setLoadingCandidates(true)
     try {
       const params = new URLSearchParams()
@@ -120,6 +144,11 @@ export default function BookingsPage() {
   }, [])
 
   const openEditor = (booking) => {
+    if (!booking.schedule?.id) {
+      setError('Нельзя редактировать перенос: слот уже удален')
+      return
+    }
+
     setEditor({
       id: booking.id,
       fullName: booking.fullName,
@@ -153,7 +182,7 @@ export default function BookingsPage() {
           concessionType: editor.concessionType,
           visitType: editor.visitType,
           status: editor.status,
-          scheduleId: editor.scheduleId,
+          scheduleId: editor.scheduleId || undefined,
           allowTourTypeChange: editor.allowTourTypeChange,
         }),
       })
@@ -177,6 +206,39 @@ export default function BookingsPage() {
     } catch (err) {
       setError(err.message)
     }
+  }
+
+  const applyBulkStatus = async (nextStatus) => {
+    if (!selectedIds.length) {
+      setError('Выберите хотя бы одну бронь')
+      return
+    }
+
+    setError('')
+    try {
+      const result = await authFetch('/api/admin/bookings/bulk-status', {
+        method: 'PATCH',
+        body: JSON.stringify({ ids: selectedIds, status: nextStatus }),
+      })
+      setMessage(`Обновлено броней: ${result.updatedCount}`)
+      await load()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const askBulkCancel = () => {
+    setConfirmState({
+      open: true,
+      title: 'Массовая отмена броней',
+      message: `Вы уверены, что хотите отменить выбранные брони: ${selectedIds.length}?`,
+      confirmLabel: 'Отменить выбранные',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmState((v) => ({ ...v, open: false }))
+        await applyBulkStatus('CANCELED')
+      },
+    })
   }
 
   const askCancel = (id) => {
@@ -231,6 +293,14 @@ export default function BookingsPage() {
           </div>
         </CardSection>
 
+        <CardSection title="Массовые действия" subtitle={`Выбрано: ${selectedIds.length}`}>
+          <div className="filters-row">
+            <button className="btn" type="button" disabled={!selectedIds.length} onClick={() => applyBulkStatus('PENDING')}>В ожидание</button>
+            <button className="btn btn-success" type="button" disabled={!selectedIds.length} onClick={() => applyBulkStatus('CONFIRMED')}>Подтвердить</button>
+            <button className="btn btn-danger" type="button" disabled={!selectedIds.length} onClick={askBulkCancel}>Отменить</button>
+          </div>
+        </CardSection>
+
         <InlineAlert type="success" message={message} onClose={() => setMessage('')} autoHideMs={4000} />
         <InlineAlert type="error" message={error} onClose={() => setError('')} autoHideMs={5000} />
         {loading && <p>Загрузка...</p>}
@@ -241,10 +311,13 @@ export default function BookingsPage() {
               <table className="table">
                 <thead>
                   <tr>
+                    <th>
+                      <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
+                    </th>
                     <th>Создано</th>
                     <th>Клиент</th>
                     <th>Экскурсия</th>
-                    <th>Slot</th>
+                    <th>Слот</th>
                     <th>Участники</th>
                     <th>Статус</th>
                     <th>Действия</th>
@@ -253,14 +326,17 @@ export default function BookingsPage() {
                 <tbody>
                   {filteredItems.map((item) => (
                     <tr key={item.id}>
+                      <td>
+                        <input type="checkbox" checked={selectedIds.includes(item.id)} onChange={() => toggleRow(item.id)} />
+                      </td>
                       <td>{formatDateTime(item.createdAt)}</td>
                       <td><div>{item.fullName}</div><div className="muted">{item.phone}</div></td>
-                      <td>{item.schedule.tourType.name}</td>
-                      <td>{formatSchedule(item.schedule.date, item.schedule.startTime)}</td>
+                      <td>{item.schedule?.tourType?.name || 'Удаленный слот'}</td>
+                      <td>{formatSchedule(item.schedule?.date, item.schedule?.startTime)}</td>
                       <td>{item.participants}</td>
                       <td><span className={`status-badge status-${item.status.toLowerCase()}`}>{STATUS_LABEL[item.status] || item.status}</span></td>
                       <td className="actions">
-                        <button className="btn btn-primary" type="button" onClick={() => openEditor(item)}>Изменить</button>
+                        <button className="btn btn-primary" type="button" onClick={() => openEditor(item)} disabled={!item.schedule?.id}>Изменить</button>
                         <button className="btn" type="button" onClick={() => setBookingStatus(item.id, 'PENDING')}>В ожидание</button>
                         <button className="btn btn-success" type="button" onClick={() => setBookingStatus(item.id, 'CONFIRMED')}>Подтвердить</button>
                         <button className="btn btn-danger" type="button" onClick={() => askCancel(item.id)}>Отменить</button>

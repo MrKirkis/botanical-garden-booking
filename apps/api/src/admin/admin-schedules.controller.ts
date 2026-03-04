@@ -124,9 +124,6 @@ export class AdminSchedulesController {
         })
         canceledBookingsCount = canceled.count
 
-        await tx.booking.deleteMany({
-          where: { scheduleId: { in: scheduleIds } },
-        })
       }
 
       const deletedSchedules = await tx.tourSchedule.deleteMany({
@@ -182,9 +179,6 @@ export class AdminSchedulesController {
         })
         canceledBookingsCount = canceled.count
 
-        await tx.booking.deleteMany({
-          where: { scheduleId: { in: scheduleIds } },
-        })
       }
 
       const deletedSchedules = await tx.tourSchedule.deleteMany({
@@ -226,8 +220,6 @@ export class AdminSchedulesController {
           data: { status: 'CANCELED' },
         })
       }
-
-      await tx.booking.deleteMany({ where: { scheduleId: id } })
 
       await tx.tourSchedule.delete({ where: { id } })
       return activeCount

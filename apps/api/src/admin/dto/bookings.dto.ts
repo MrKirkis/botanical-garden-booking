@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer'
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator'
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator'
 
 export class UpdateBookingDto {
   @IsOptional()
@@ -53,4 +53,22 @@ export class BookingQueryDto {
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   date?: string
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  scheduleId?: string
+}
+
+export class BulkBookingStatusDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  ids!: string[]
+
+  @Type(() => String)
+  @IsIn(['PENDING', 'CONFIRMED', 'CANCELED'])
+  status!: 'PENDING' | 'CONFIRMED' | 'CANCELED'
 }

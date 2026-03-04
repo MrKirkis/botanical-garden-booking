@@ -335,7 +335,15 @@ button:focus,
 }
 
 .fc .fc-daygrid-day.fc-day-today {
-  background: #f1f9f3 !important;
+  background: transparent !important;
+}
+
+.fc .fc-daygrid-day.fc-day-today .fc-daygrid-day-number,
+.fc .fc-timegrid-col.fc-day-today .fc-col-header-cell-cushion {
+  background: #edf7f0;
+  border: 1px solid #c9dfd2;
+  border-radius: 999px;
+  padding: 2px 8px;
 }
 
 .fc-event-slot {

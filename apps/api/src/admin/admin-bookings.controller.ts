@@ -1,7 +1,7 @@
 import { Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Query, UseGuards } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { AdminGuard } from '../auth/admin.guard'
-import { BookingQueryDto, UpdateBookingDto } from './dto/bookings.dto'
+import { BookingQueryDto, BulkBookingStatusDto, UpdateBookingDto } from './dto/bookings.dto'
 import { dayRangeLocal } from '../common/date-utils'
 
 function calculatePrice(input: {
@@ -39,6 +39,7 @@ export class AdminBookingsController {
         },
       }
     }
+    if (query.scheduleId) where.scheduleId = query.scheduleId
 
     const items = await this.prisma.booking.findMany({
       where,
@@ -48,6 +49,15 @@ export class AdminBookingsController {
     })
 
     return { items }
+  }
+
+  @Patch('bulk-status')
+  async bulkStatus(@Body() body: BulkBookingStatusDto) {
+    const result = await this.prisma.booking.updateMany({
+      where: { id: { in: body.ids } },
+      data: { status: body.status },
+    })
+    return { updatedCount: result.count }
   }
 
   @Patch(':id')
@@ -61,10 +71,62 @@ export class AdminBookingsController {
     const nextParticipants = body.participants ?? booking.participants
     const nextConcessionType = body.concessionType ?? booking.concessionType
     const nextVisitType = body.visitType ?? booking.visitType
-    const targetScheduleId = body.scheduleId ?? booking.scheduleId
+    const targetScheduleId = body.scheduleId ?? booking.scheduleId ?? null
     const allowTourTypeChange = Boolean(body.allowTourTypeChange)
 
     const item = await this.prisma.$transaction(async (tx) => {
+      if (!targetScheduleId) {
+        return tx.booking.update({
+          where: { id },
+          data: {
+            fullName: body.fullName?.trim() ?? booking.fullName,
+            phone: body.phone?.trim() ?? booking.phone,
+            status: body.status ?? booking.status,
+          },
+          include: { schedule: { include: { tourType: true } } },
+        })
+      }
+
+      if (!booking.scheduleId) {
+        const targetSchedule = await tx.tourSchedule.findUnique({
+          where: { id: targetScheduleId },
+          include: { tourType: true },
+        })
+        if (!targetSchedule) throw new NotFoundException('Target slot not found')
+        const freeSpotsTarget = targetSchedule.capacity - targetSchedule.bookedCount
+        if (freeSpotsTarget < nextParticipants) {
+          throw new ConflictException('No available slots')
+        }
+
+        await tx.tourSchedule.update({
+          where: { id: targetSchedule.id },
+          data: { bookedCount: { increment: nextParticipants } },
+        })
+
+        const totalPrice = calculatePrice({
+          basePrice: Number(targetSchedule.priceBase),
+          participants: nextParticipants,
+          isWeekend: targetSchedule.isWeekend,
+          concessionType: nextConcessionType,
+          visitType: nextVisitType,
+        })
+
+        return tx.booking.update({
+          where: { id },
+          data: {
+            fullName: body.fullName?.trim() ?? booking.fullName,
+            phone: body.phone?.trim() ?? booking.phone,
+            participants: nextParticipants,
+            concessionType: nextConcessionType,
+            visitType: nextVisitType,
+            status: body.status ?? booking.status,
+            scheduleId: targetSchedule.id,
+            totalPrice,
+          },
+          include: { schedule: { include: { tourType: true } } },
+        })
+      }
+
       const sourceSchedule = await tx.tourSchedule.findUnique({
         where: { id: booking.scheduleId },
         include: { tourType: true },

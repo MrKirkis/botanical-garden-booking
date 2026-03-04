@@ -97,6 +97,9 @@ export default function DayManagementPage() {
   const [deleteDayForm, setDeleteDayForm] = useState(DEFAULT_DELETE_DAY)
   const [rangeActionForm, setRangeActionForm] = useState(DEFAULT_RANGE_ACTIONS)
   const [slotDrafts, setSlotDrafts] = useState({})
+  const [selectedSlotInfo, setSelectedSlotInfo] = useState(null)
+  const [slotBookings, setSlotBookings] = useState([])
+  const [loadingSlotBookings, setLoadingSlotBookings] = useState(false)
 
   const [confirmState, setConfirmState] = useState({
     open: false,
@@ -116,6 +119,11 @@ export default function DayManagementPage() {
   }, [selectionMode, selectedDate, selectedRange.from, selectedRange.to])
 
   const selectedDatesSet = useMemo(() => new Set(selectedDates), [selectedDates])
+
+  useEffect(() => {
+    setSelectedSlotInfo(null)
+    setSlotBookings([])
+  }, [selectionMode, selectedDate, selectedRange.from, selectedRange.to])
 
   const dayColumnsData = useMemo(() => {
     const map = {}
@@ -488,6 +496,10 @@ export default function DayManagementPage() {
 
   const removeSlotFromColumn = async (slotId) => {
     await runWithHandling(() => authFetch(`/api/admin/schedules/${slotId}`, { method: 'DELETE' }), 'Слот удален')
+    if (selectedSlotInfo?.id === slotId) {
+      setSelectedSlotInfo(null)
+      setSlotBookings([])
+    }
   }
 
   const toggleBlockFromColumn = async (block) => {
@@ -511,6 +523,20 @@ export default function DayManagementPage() {
   }
 
   const hasSelected = selectedDates.length > 0
+
+  const loadSlotBookings = async (slot) => {
+    setSelectedSlotInfo(slot)
+    setLoadingSlotBookings(true)
+    try {
+      const params = new URLSearchParams({ scheduleId: slot.id })
+      const data = await authFetch(`/api/admin/bookings?${params.toString()}`)
+      setSlotBookings(data.items || [])
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoadingSlotBookings(false)
+    }
+  }
 
   return (
     <main className="admin-page">
@@ -706,6 +732,7 @@ export default function DayManagementPage() {
                           <td>{Math.max(capacity - Number(slot.bookedCount || 0), 0)}</td>
                           <td><input type="number" min="0" max="100000" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} /></td>
                           <td className="actions">
+                            <button className="btn" type="button" onClick={() => loadSlotBookings(slot)}>Кто записан</button>
                             <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
                             <button className="btn btn-danger" type="button" onClick={() => removeSlotFromColumn(slot.id)}>Удалить</button>
                           </td>
@@ -714,8 +741,40 @@ export default function DayManagementPage() {
                     })}
                   </tbody>
                 </table>
-                {!dayColumnsData[selectedDate]?.slots?.length && <p className="admin-sub">Нет слотов на выбранный день.</p>}
-              </div>
+              {!dayColumnsData[selectedDate]?.slots?.length && <p className="admin-sub">Нет слотов на выбранный день.</p>}
+            </div>
+
+              {selectedSlotInfo && (
+                <div className="day-actions-group">
+                  <h4>Записанные на {selectedSlotInfo.startTime} · {selectedSlotInfo.tourType.name}</h4>
+                  {loadingSlotBookings && <p className="admin-sub">Загрузка записей...</p>}
+                  {!loadingSlotBookings && !slotBookings.length && <p className="admin-sub">Записей нет.</p>}
+                  {!loadingSlotBookings && slotBookings.length > 0 && (
+                    <div className="table-wrap">
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th>Клиент</th>
+                            <th>Телефон</th>
+                            <th>Участники</th>
+                            <th>Статус</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {slotBookings.map((booking) => (
+                            <tr key={booking.id}>
+                              <td>{booking.fullName}</td>
+                              <td>{booking.phone}</td>
+                              <td>{booking.participants}</td>
+                              <td>{booking.status}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="day-actions-group">
                 <h4>Блокировки дня</h4>
