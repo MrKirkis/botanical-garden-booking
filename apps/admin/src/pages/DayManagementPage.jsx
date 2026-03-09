@@ -361,7 +361,7 @@ export default function DayManagementPage() {
     setConfirmState({
       open: true,
       title: 'Удалить день',
-      message: 'Будут удалены все слоты за дату. Активные брони перейдут в отмененные.',
+      message: 'Будут удалены все слоты за дату. Активные заявки перейдут в отмененные.',
       confirmLabel: 'Удалить день',
       danger: true,
       onConfirm: async () => {
@@ -371,7 +371,7 @@ export default function DayManagementPage() {
           removeBlocks: String(deleteDayForm.removeBlocks),
         })
         const result = await runWithHandling(() => authFetch(`/api/admin/schedules/by-date?${params.toString()}`, { method: 'DELETE' }))
-        setOperationResult(`Удалено слотов: ${result.deletedSchedulesCount}, отменено броней: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
+        setOperationResult(`Удалено слотов: ${result.deletedSchedulesCount}, отменено заявок: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
       },
     })
   }
@@ -447,7 +447,7 @@ export default function DayManagementPage() {
     setConfirmState({
       open: true,
       title: 'Удалить диапазон',
-      message: `Будут удалены данные за ${days.length} дн. Активные брони перейдут в отмененные.`,
+      message: `Будут удалены данные за ${days.length} дн. Активные заявки перейдут в отмененные.`,
       confirmLabel: 'Удалить диапазон',
       danger: true,
       onConfirm: async () => {
@@ -458,7 +458,7 @@ export default function DayManagementPage() {
           removeBlocks: String(rangeActionForm.removeBlocks),
         })
         const result = await runWithHandling(() => authFetch(`/api/admin/schedules/by-range?${params.toString()}`, { method: 'DELETE' }))
-        setOperationResult(`Дней: ${result.daysCount}, удалено слотов: ${result.deletedSchedulesCount}, отменено броней: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
+        setOperationResult(`Дней: ${result.daysCount}, удалено слотов: ${result.deletedSchedulesCount}, отменено заявок: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
       },
     })
   }
@@ -541,7 +541,7 @@ export default function DayManagementPage() {
   return (
     <AdminShell
       title="Управление днями"
-      subtitle="Календарь слева, действия справа, точечное редактирование внизу."
+      subtitle="Календарь слева, действия справа, редактирование слотов и заявок ниже."
       activeRoute="day-management"
       actions={
         <>
@@ -559,6 +559,7 @@ export default function DayManagementPage() {
 
         <section className="day-layout-top">
           <CardSection title="Календарь" subtitle="Клик по дню - режим дня. Выделить несколько дней - режим диапазона." className="day-calendar-card">
+            <p className="admin-sub">Выберите день для точечных действий или диапазон для массовых операций.</p>
             <div className="calendar-sticky">
               <CalendarBoard
                 events={calendarEvents}
@@ -579,6 +580,7 @@ export default function DayManagementPage() {
               <>
                 <div className="day-actions-group">
                   <h4>Создать слот</h4>
+                  <p className="admin-sub">Добавьте новый слот на выбранную дату с нужной вместимостью и ценой.</p>
                   <div className="filters-row">
                     <DatePickerField value={createForm.date} onChange={(value) => setCreateForm((v) => ({ ...v, date: value }))} />
                     <TimePickerField value={createForm.startTime} onChange={(value) => setCreateForm((v) => ({ ...v, startTime: value }))} />
@@ -594,6 +596,7 @@ export default function DayManagementPage() {
 
                 <div className="day-actions-group">
                   <h4>Блокировка дня</h4>
+                  <p className="admin-sub">Блокировка закрывает дату полностью или только для выбранного типа экскурсии.</p>
                   <div className="filters-row">
                     <DatePickerField value={singleBlockForm.date} onChange={(value) => setSingleBlockForm((v) => ({ ...v, date: value }))} />
                     <select value={singleBlockForm.tourTypeId} onChange={(e) => setSingleBlockForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
@@ -608,6 +611,7 @@ export default function DayManagementPage() {
 
                 <div className="day-actions-group">
                   <h4>Удаление дня</h4>
+                  <p className="admin-sub">Удаляет все слоты за дату. Активные заявки будут отменены.</p>
                   <div className="filters-row">
                     <DatePickerField value={deleteDayForm.date} onChange={(value) => setDeleteDayForm((v) => ({ ...v, date: value }))} />
                     <label className="inline-check">
@@ -624,6 +628,7 @@ export default function DayManagementPage() {
               <>
                 <div className="day-actions-group">
                   <h4>Массовое создание слотов</h4>
+                  <p className="admin-sub">Создает слоты в выбранном диапазоне по дням недели и списку времени.</p>
                   <div className="filters-row">
                     <DatePickerField value={rangeActionForm.dateFrom} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateFrom: value }))} />
                     <DatePickerField value={rangeActionForm.dateTo} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateTo: value }))} />
@@ -663,6 +668,7 @@ export default function DayManagementPage() {
 
                 <div className="day-actions-group">
                   <h4>Массовые блокировки</h4>
+                  <p className="admin-sub">Создайте, деактивируйте или удалите блокировки сразу для диапазона дат.</p>
                   <div className="filters-row">
                     <select value={rangeActionForm.blockOperation} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockOperation: e.target.value }))}>
                       <option value="create">Создать блокировки</option>
@@ -680,6 +686,7 @@ export default function DayManagementPage() {
 
                 <div className="day-actions-group">
                   <h4>Удаление диапазона</h4>
+                  <p className="admin-sub">Удаляет слоты за выбранный период. Активные заявки будут отменены.</p>
                   <div className="filters-row">
                     <label className="inline-check">
                       <input type="checkbox" checked={rangeActionForm.removeBlocks} onChange={(e) => setRangeActionForm((v) => ({ ...v, removeBlocks: e.target.checked }))} />
@@ -708,7 +715,7 @@ export default function DayManagementPage() {
                     <tr>
                       <th>Время</th>
                       <th>Тип</th>
-                      <th>Забронировано</th>
+                      <th>Занято мест</th>
                       <th>Вместимость</th>
                       <th>Свободно</th>
                       <th>Цена</th>
@@ -728,7 +735,7 @@ export default function DayManagementPage() {
                           <td>{Math.max(capacity - Number(slot.bookedCount || 0), 0)}</td>
                           <td><input type="number" min="0" max="100000" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} /></td>
                           <td className="actions">
-                            <button className="btn" type="button" onClick={() => loadSlotBookings(slot)}>Кто записан</button>
+                            <button className="btn" type="button" onClick={() => loadSlotBookings(slot)}>Показать заявки</button>
                             <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
                             <button className="btn btn-danger" type="button" onClick={() => removeSlotFromColumn(slot.id)}>Удалить</button>
                           </td>
@@ -742,9 +749,9 @@ export default function DayManagementPage() {
 
               {selectedSlotInfo && (
                 <div className="day-actions-group">
-                  <h4>Записанные на {selectedSlotInfo.startTime} · {selectedSlotInfo.tourType.name}</h4>
-                  {loadingSlotBookings && <p className="admin-sub">Загрузка записей...</p>}
-                  {!loadingSlotBookings && !slotBookings.length && <p className="admin-sub">Записей нет.</p>}
+                  <h4>Заявки на {selectedSlotInfo.startTime} · {selectedSlotInfo.tourType.name}</h4>
+                  {loadingSlotBookings && <p className="admin-sub">Загрузка заявок...</p>}
+                  {!loadingSlotBookings && !slotBookings.length && <p className="admin-sub">Заявок нет.</p>}
                   {!loadingSlotBookings && slotBookings.length > 0 && (
                     <div className="table-wrap">
                       <table className="table">

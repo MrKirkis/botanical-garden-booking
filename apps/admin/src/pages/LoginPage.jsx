@@ -22,7 +22,7 @@ export default function LoginPage() {
       })
 
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Ошибка входа')
+      if (!response.ok) throw new Error(data.error || 'Не удалось войти в админку')
 
       setToken(data.accessToken)
       navigate('/bookings')
@@ -37,9 +37,10 @@ export default function LoginPage() {
     <main className="admin-page">
       <section className="admin-card admin-card--narrow">
         <h1>Админ-панель ботсада</h1>
-        <p className="admin-sub">Вход для сотрудников</p>
+        <p className="admin-sub">Вход для сотрудников, работающих с заявками и расписанием.</p>
 
         <form className="admin-form" onSubmit={submit}>
+          <p className="admin-sub">Используйте рабочий email и пароль сотрудника.</p>
           <label htmlFor="email">Email</label>
           <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
 

@@ -107,7 +107,7 @@ export default function BookingsPage() {
     const base = { total: items.length, PENDING: 0, CONFIRMED: 0, CANCELED: 0 }
     for (const row of items) base[row.status] += 1
     return [
-      { label: 'Всего броней', value: base.total },
+      { label: 'Всего заявок', value: base.total },
       { label: 'Ожидают', value: base.PENDING },
       { label: 'Подтверждены', value: base.CONFIRMED },
       { label: 'Отменены', value: base.CANCELED },
@@ -198,7 +198,7 @@ export default function BookingsPage() {
           allowTourTypeChange: editor.allowTourTypeChange,
         }),
       })
-      setMessage('Бронь обновлена')
+      setMessage('Заявка обновлена')
       closeEditor()
       await load()
     } catch (err) {
@@ -213,7 +213,7 @@ export default function BookingsPage() {
         method: 'PATCH',
         body: JSON.stringify({ status: nextStatus }),
       })
-      setMessage('Статус брони обновлен')
+      setMessage('Статус заявки обновлен')
       await load()
     } catch (err) {
       setError(err.message)
@@ -222,7 +222,7 @@ export default function BookingsPage() {
 
   const applyBulkStatus = async (nextStatus) => {
     if (!selectedIds.length) {
-      setError('Выберите хотя бы одну бронь')
+      setError('Выберите хотя бы одну заявку')
       return
     }
 
@@ -232,7 +232,7 @@ export default function BookingsPage() {
         method: 'PATCH',
         body: JSON.stringify({ ids: selectedIds, status: nextStatus }),
       })
-      setMessage(`Обновлено броней: ${result.updatedCount}`)
+      setMessage(`Обновлено заявок: ${result.updatedCount}`)
       await load()
     } catch (err) {
       setError(err.message)
@@ -246,7 +246,7 @@ export default function BookingsPage() {
         method: 'PATCH',
         body: JSON.stringify({ isArchived: nextArchived }),
       })
-      setMessage(nextArchived ? 'Бронь отправлена в архив' : 'Бронь возвращена из архива')
+      setMessage(nextArchived ? 'Заявка перемещена в архив' : 'Заявка возвращена из архива')
       await load()
     } catch (err) {
       setError(err.message)
@@ -255,7 +255,7 @@ export default function BookingsPage() {
 
   const applyBulkArchive = async (nextArchived) => {
     if (!selectedIds.length) {
-      setError('Выберите хотя бы одну бронь')
+      setError('Выберите хотя бы одну заявку')
       return
     }
 
@@ -267,7 +267,7 @@ export default function BookingsPage() {
           body: JSON.stringify({ isArchived: nextArchived }),
         })),
       )
-      setMessage(nextArchived ? 'Выбранные брони отправлены в архив' : 'Выбранные брони возвращены из архива')
+      setMessage(nextArchived ? 'Выбранные заявки перемещены в архив' : 'Выбранные заявки возвращены из архива')
       await load()
     } catch (err) {
       setError(err.message)
@@ -277,9 +277,9 @@ export default function BookingsPage() {
   const askBulkCancel = () => {
     setConfirmState({
       open: true,
-      title: 'Массовая отмена броней',
-      message: `Вы уверены, что хотите отменить выбранные брони: ${selectedIds.length}?`,
-      confirmLabel: 'Отменить выбранные',
+      title: 'Массовая отмена заявок',
+      message: `Вы уверены, что хотите отменить выбранные заявки: ${selectedIds.length}?`,
+      confirmLabel: 'Отменить заявки',
       danger: true,
       onConfirm: async () => {
         setConfirmState((v) => ({ ...v, open: false }))
@@ -291,9 +291,9 @@ export default function BookingsPage() {
   const askCancel = (id) => {
     setConfirmState({
       open: true,
-      title: 'Отменить бронь',
-      message: 'Статус брони будет изменен на «Отменена».',
-      confirmLabel: 'Отменить бронь',
+      title: 'Отменить заявку',
+      message: 'Статус заявки будет изменен на «Отменена».',
+      confirmLabel: 'Отменить заявку',
       danger: true,
       onConfirm: async () => {
         setConfirmState((v) => ({ ...v, open: false }))
@@ -305,9 +305,9 @@ export default function BookingsPage() {
   const askArchive = (id) => {
     setConfirmState({
       open: true,
-      title: 'Перенести бронь в архив',
-      message: 'Бронь будет скрыта из активных и попадет во вкладку «Архив».',
-      confirmLabel: 'В архив',
+      title: 'Переместить заявку в архив',
+      message: 'Заявка будет скрыта из активных и попадет во вкладку «Архив».',
+      confirmLabel: 'Переместить в архив',
       danger: false,
       onConfirm: async () => {
         setConfirmState((v) => ({ ...v, open: false }))
@@ -320,8 +320,8 @@ export default function BookingsPage() {
     setConfirmState({
       open: true,
       title: 'Массовое архивирование',
-      message: `Перенести в архив выбранные брони: ${selectedIds.length}?`,
-      confirmLabel: 'В архив',
+      message: `Переместить в архив выбранные заявки: ${selectedIds.length}?`,
+      confirmLabel: 'Переместить в архив',
       danger: false,
       onConfirm: async () => {
         setConfirmState((v) => ({ ...v, open: false }))
@@ -337,8 +337,8 @@ export default function BookingsPage() {
 
   return (
     <AdminShell
-      title="Брони"
-      subtitle="Поиск, фильтрация, редактирование и перенос бронирований между слотами."
+      title="Заявки"
+      subtitle="Поиск, фильтрация, редактирование и перенос заявок между слотами."
       activeRoute="bookings"
       actions={
         <>
@@ -365,12 +365,13 @@ export default function BookingsPage() {
             ))}
           </div>
           <p className="admin-sub">
-            Автоматически в архив попадают: брони со статусом «Отменена» и брони со слотом на дату раньше сегодняшней.
-            Вручную отправить в архив можно кнопкой «В архив».
+            Автоматически в архив попадают: заявки со статусом «Отменена» и заявки со слотом на дату раньше сегодняшней.
+            Вручную можно переместить в архив кнопкой «Переместить в архив».
           </p>
         </CardSection>
 
         <CardSection title="Фильтры и поиск">
+          <p className="admin-sub">Фильтры применяются по кнопке «Применить». Поиск работает по имени, телефону, ID и типу экскурсии.</p>
           <div className="filters-row filters-row--wide">
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               {STATUS_LIST.map((value) => (
@@ -384,12 +385,13 @@ export default function BookingsPage() {
         </CardSection>
 
         <CardSection title="Массовые действия" subtitle={`Выбрано: ${selectedIds.length}`}>
+          <p className="admin-sub">Сначала отметьте заявки в таблице. Действие применится ко всем выбранным строкам.</p>
           <div className="filters-row">
             <button className="btn" type="button" disabled={!selectedIds.length} onClick={() => applyBulkStatus('PENDING')}>В ожидание</button>
-            <button className="btn btn-success" type="button" disabled={!selectedIds.length} onClick={() => applyBulkStatus('CONFIRMED')}>Подтвердить</button>
-            <button className="btn btn-danger" type="button" disabled={!selectedIds.length} onClick={askBulkCancel}>Отменить</button>
+            <button className="btn btn-success" type="button" disabled={!selectedIds.length} onClick={() => applyBulkStatus('CONFIRMED')}>Подтвердить заявки</button>
+            <button className="btn btn-danger" type="button" disabled={!selectedIds.length} onClick={askBulkCancel}>Отменить заявки</button>
             {scope === 'ACTIVE' && (
-              <button className="btn" type="button" disabled={!selectedIds.length} onClick={askBulkArchive}>В архив</button>
+              <button className="btn" type="button" disabled={!selectedIds.length} onClick={askBulkArchive}>Переместить в архив</button>
             )}
             {scope === 'ARCHIVE' && (
               <button className="btn" type="button" disabled={!selectedIds.length} onClick={() => applyBulkArchive(false)}>Вернуть из архива</button>
@@ -402,7 +404,7 @@ export default function BookingsPage() {
         {loading && <p>Загрузка...</p>}
 
         {!loading && (
-          <CardSection title="Список бронирований" subtitle={`Найдено: ${filteredItems.length}`}>
+          <CardSection title="Список заявок" subtitle={`Найдено: ${filteredItems.length}`}>
             <div className="table-wrap">
               <table className="table">
                 <thead>
@@ -434,10 +436,10 @@ export default function BookingsPage() {
                       <td className="actions">
                         <button className="btn btn-primary" type="button" onClick={() => openEditor(item)} disabled={!item.schedule?.id}>Изменить</button>
                         <button className="btn" type="button" onClick={() => setBookingStatus(item.id, 'PENDING')}>В ожидание</button>
-                        <button className="btn btn-success" type="button" onClick={() => setBookingStatus(item.id, 'CONFIRMED')}>Подтвердить</button>
-                        <button className="btn btn-danger" type="button" onClick={() => askCancel(item.id)}>Отменить</button>
-                        {scope === 'ACTIVE' && <button className="btn" type="button" onClick={() => askArchive(item.id)}>В архив</button>}
-                        {scope === 'ARCHIVE' && <button className="btn" type="button" onClick={() => setBookingArchived(item.id, false)}>Вернуть</button>}
+                        <button className="btn btn-success" type="button" onClick={() => setBookingStatus(item.id, 'CONFIRMED')}>Подтвердить заявку</button>
+                        <button className="btn btn-danger" type="button" onClick={() => askCancel(item.id)}>Отменить заявку</button>
+                        {scope === 'ACTIVE' && <button className="btn" type="button" onClick={() => askArchive(item.id)}>Переместить в архив</button>}
+                        {scope === 'ARCHIVE' && <button className="btn" type="button" onClick={() => setBookingArchived(item.id, false)}>Вернуть из архива</button>}
                       </td>
                     </tr>
                   ))}
@@ -452,12 +454,13 @@ export default function BookingsPage() {
         <div className="modal-backdrop">
           <section className="modal-card">
             <PageHeader
-              title="Редактирование брони"
-              subtitle="Измените данные клиента, статус и слот для переноса"
+              title="Редактирование заявки"
+              subtitle="Измените данные клиента, статус и слот, если нужно перенести заявку."
               actions={<button className="btn" type="button" onClick={closeEditor}>Закрыть</button>}
             />
 
             <CardSection title="Данные клиента">
+              <p className="admin-sub">Проверьте контакты и число участников перед сохранением.</p>
               <div className="filters-row filters-row--wide">
                 <input type="text" value={editor.fullName} onChange={(e) => setEditor((v) => ({ ...v, fullName: e.target.value }))} placeholder="ФИО" />
                 <input type="tel" value={editor.phone} onChange={(e) => setEditor((v) => ({ ...v, phone: e.target.value }))} placeholder="Телефон" />
@@ -480,6 +483,7 @@ export default function BookingsPage() {
             </CardSection>
 
             <CardSection title="Перенос в другой слот">
+              <p className="admin-sub">Выберите один доступный слот. При необходимости разрешите смену типа экскурсии.</p>
               <div className="filters-row filters-row--wide">
                 <label className="inline-check">
                   <input

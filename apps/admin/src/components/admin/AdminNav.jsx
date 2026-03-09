@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom'
 
 const NAV_ITEMS = [
-  { key: 'bookings', to: '/bookings', label: 'Брони' },
+  { key: 'bookings', to: '/bookings', label: 'Заявки' },
   { key: 'day-management', to: '/day-management', label: 'Управление днями' },
   { key: 'schedules', to: '/schedules', label: 'Слоты' },
   { key: 'tour-types', to: '/tour-types', label: 'Типы экскурсий' },

@@ -116,7 +116,7 @@ export default function SchedulesPage() {
     setConfirmState({
       open: true,
       title: 'Удаление слота',
-      message: 'Слот будет удален без возможности восстановления.',
+      message: 'Слот будет удален без возможности восстановления. Связанные заявки будут затронуты по правилам системы.',
       confirmLabel: 'Удалить слот',
       danger: true,
       onConfirm: async () => {
@@ -140,7 +140,7 @@ export default function SchedulesPage() {
   return (
     <AdminShell
       title="Слоты"
-      subtitle="Управление существующими слотами по дате и типу экскурсии."
+      subtitle="Редактирование слотов по дате и типу экскурсии."
       activeRoute="schedules"
       actions={
         <>
@@ -154,6 +154,7 @@ export default function SchedulesPage() {
         <KpiCards items={kpiItems} />
 
         <CardSection title="Фильтры">
+          <p className="admin-sub">Выберите дату и тип экскурсии, затем нажмите «Применить».</p>
           <div className="filters-row">
             <DatePickerField value={date} onChange={setDate} />
             <select value={tourTypeId} onChange={(e) => setTourTypeId(e.target.value)}>
@@ -170,13 +171,14 @@ export default function SchedulesPage() {
 
         {!loading && grouped.map(([groupDate, rows]) => (
           <CardSection key={groupDate} title={new Date(groupDate).toLocaleDateString('ru-RU')}>
+            <p className="admin-sub">Изменяйте вместимость и цену прямо в таблице, затем сохраняйте по строке.</p>
             <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>
                     <th>Время</th>
                     <th>Тип</th>
-                    <th>Забронировано</th>
+                    <th>Занято мест</th>
                     <th>Вместимость</th>
                     <th>Свободно</th>
                     <th>Цена</th>

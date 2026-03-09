@@ -19,7 +19,7 @@ export default function AdminShell({ title, subtitle, actions, activeRoute, chil
       <aside className="admin-sidebar">
         <div className="admin-sidebar-header">
           <strong>Админ-панель ботсада</strong>
-          <span className="admin-sub">Управление записями и расписанием</span>
+          <span className="admin-sub">Управление заявками и расписанием</span>
         </div>
         <AdminNav activeRoute={activeRoute} onNavigate={closeSidebar} />
       </aside>
