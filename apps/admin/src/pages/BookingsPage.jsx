@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { authFetch, clearToken } from '../lib/auth'
 import KpiCards from '../components/admin/KpiCards'
 import CardSection from '../components/admin/CardSection'
@@ -8,6 +8,8 @@ import ConfirmDialog from '../components/admin/ConfirmDialog'
 import DatePickerField from '../components/admin/DatePickerField'
 import PageHeader from '../components/admin/PageHeader'
 import AdminShell from '../components/admin/AdminShell'
+import RowActionsMenu from '../components/admin/RowActionsMenu'
+import StickyBulkBar from '../components/admin/StickyBulkBar'
 
 const STATUS_LIST = ['', 'PENDING', 'CONFIRMED', 'CANCELED']
 const STATUS_LABEL = {
@@ -37,12 +39,13 @@ function formatDateTime(value) {
 }
 
 function formatSchedule(value, startTime) {
-  if (!value || !startTime) return 'Удаленный слот'
+  if (!value || !startTime) return 'Удаленная экскурсия'
   const day = new Date(value).toLocaleDateString('ru-RU')
   return `${day} ${startTime}`
 }
 
 export default function BookingsPage() {
+  const location = useLocation()
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [status, setStatus] = useState('')
@@ -58,6 +61,16 @@ export default function BookingsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    if (!location.state?.filters) return
+    const next = location.state.filters
+    if (next.scope) setScope(next.scope)
+    if (next.status) setStatus(next.status)
+    if (next.search !== undefined) setSearch(next.search)
+    if (next.date !== undefined) setDate(next.date)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.pathname, location.state, navigate])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -157,7 +170,7 @@ export default function BookingsPage() {
 
   const openEditor = (booking) => {
     if (!booking.schedule?.id) {
-      setError('Нельзя редактировать перенос: слот уже удален')
+      setError('Нельзя редактировать перенос: экскурсия уже удалена')
       return
     }
 
@@ -338,7 +351,7 @@ export default function BookingsPage() {
   return (
     <AdminShell
       title="Заявки"
-      subtitle="Поиск, фильтрация, редактирование и перенос заявок между слотами."
+      subtitle="Поиск, фильтрация, редактирование и перенос заявок между экскурсиями."
       activeRoute="bookings"
       actions={
         <>
@@ -347,7 +360,7 @@ export default function BookingsPage() {
         </>
       }
     >
-      <section className="admin-workspace">
+      <section className="admin-workspace" data-tour-id="bookings-main">
 
         <KpiCards items={kpiItems} />
 
@@ -365,37 +378,22 @@ export default function BookingsPage() {
             ))}
           </div>
           <p className="admin-sub">
-            Автоматически в архив попадают: заявки со статусом «Отменена» и заявки со слотом на дату раньше сегодняшней.
+            Автоматически в архив попадают: заявки со статусом «Отменена» и заявки с экскурсией на дату раньше сегодняшней.
             Вручную можно переместить в архив кнопкой «Переместить в архив».
           </p>
         </CardSection>
 
         <CardSection title="Фильтры и поиск">
           <p className="admin-sub">Фильтры применяются по кнопке «Применить». Поиск работает по имени, телефону, ID и типу экскурсии.</p>
-          <div className="filters-row filters-row--wide">
+          <div className="filters-row filters-row--wide" data-tour-id="bookings-filters">
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               {STATUS_LIST.map((value) => (
                 <option key={value || 'ALL'} value={value}>{value ? STATUS_LABEL[value] : 'Все статусы'}</option>
               ))}
             </select>
-            <DatePickerField value={date} onChange={setDate} placeholder="Дата слота" />
+            <DatePickerField value={date} onChange={setDate} placeholder="Дата экскурсии" />
             <input type="text" placeholder="Поиск: имя, телефон, ID, тип" value={search} onChange={(e) => setSearch(e.target.value)} />
             <button type="button" className="btn btn-primary" onClick={load}>Применить</button>
-          </div>
-        </CardSection>
-
-        <CardSection title="Массовые действия" subtitle={`Выбрано: ${selectedIds.length}`}>
-          <p className="admin-sub">Сначала отметьте заявки в таблице. Действие применится ко всем выбранным строкам.</p>
-          <div className="filters-row">
-            <button className="btn" type="button" disabled={!selectedIds.length} onClick={() => applyBulkStatus('PENDING')}>В ожидание</button>
-            <button className="btn btn-success" type="button" disabled={!selectedIds.length} onClick={() => applyBulkStatus('CONFIRMED')}>Подтвердить заявки</button>
-            <button className="btn btn-danger" type="button" disabled={!selectedIds.length} onClick={askBulkCancel}>Отменить заявки</button>
-            {scope === 'ACTIVE' && (
-              <button className="btn" type="button" disabled={!selectedIds.length} onClick={askBulkArchive}>Переместить в архив</button>
-            )}
-            {scope === 'ARCHIVE' && (
-              <button className="btn" type="button" disabled={!selectedIds.length} onClick={() => applyBulkArchive(false)}>Вернуть из архива</button>
-            )}
           </div>
         </CardSection>
 
@@ -415,7 +413,7 @@ export default function BookingsPage() {
                     <th>Создано</th>
                     <th>Клиент</th>
                     <th>Экскурсия</th>
-                    <th>Слот</th>
+                    <th>Экскурсия</th>
                     <th>Участники</th>
                     <th>Статус</th>
                     <th>Действия</th>
@@ -429,17 +427,22 @@ export default function BookingsPage() {
                       </td>
                       <td>{formatDateTime(item.createdAt)}</td>
                       <td><div>{item.fullName}</div><div className="muted">{item.phone}</div></td>
-                      <td>{item.schedule?.tourType?.name || 'Удаленный слот'}</td>
+                      <td>{item.schedule?.tourType?.name || 'Удаленная экскурсия'}</td>
                       <td>{formatSchedule(item.schedule?.date, item.schedule?.startTime)}</td>
                       <td>{item.participants}</td>
                       <td><span className={`status-badge status-${item.status.toLowerCase()}`}>{STATUS_LABEL[item.status] || item.status}</span></td>
                       <td className="actions">
-                        <button className="btn btn-primary" type="button" onClick={() => openEditor(item)} disabled={!item.schedule?.id}>Изменить</button>
-                        <button className="btn" type="button" onClick={() => setBookingStatus(item.id, 'PENDING')}>В ожидание</button>
-                        <button className="btn btn-success" type="button" onClick={() => setBookingStatus(item.id, 'CONFIRMED')}>Подтвердить заявку</button>
-                        <button className="btn btn-danger" type="button" onClick={() => askCancel(item.id)}>Отменить заявку</button>
-                        {scope === 'ACTIVE' && <button className="btn" type="button" onClick={() => askArchive(item.id)}>Переместить в архив</button>}
-                        {scope === 'ARCHIVE' && <button className="btn" type="button" onClick={() => setBookingArchived(item.id, false)}>Вернуть из архива</button>}
+                        <button className="btn btn-primary" type="button" onClick={() => openEditor(item)} disabled={!item.schedule?.id}>Открыть</button>
+                        <RowActionsMenu
+                          actions={[
+                            { key: 'pending', label: 'В ожидание', onClick: () => setBookingStatus(item.id, 'PENDING') },
+                            { key: 'confirm', label: 'Подтвердить заявку', onClick: () => setBookingStatus(item.id, 'CONFIRMED') },
+                            { key: 'cancel', label: 'Отменить заявку', danger: true, onClick: () => askCancel(item.id) },
+                            ...(scope === 'ACTIVE'
+                              ? [{ key: 'archive', label: 'Переместить в архив', onClick: () => askArchive(item.id) }]
+                              : [{ key: 'restore', label: 'Вернуть из архива', onClick: () => setBookingArchived(item.id, false) }]),
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -455,7 +458,7 @@ export default function BookingsPage() {
           <section className="modal-card">
             <PageHeader
               title="Редактирование заявки"
-              subtitle="Измените данные клиента, статус и слот, если нужно перенести заявку."
+              subtitle="Измените данные клиента, статус и экскурсию, если нужно перенести заявку."
               actions={<button className="btn" type="button" onClick={closeEditor}>Закрыть</button>}
             />
 
@@ -482,8 +485,8 @@ export default function BookingsPage() {
               </div>
             </CardSection>
 
-            <CardSection title="Перенос в другой слот">
-              <p className="admin-sub">Выберите один доступный слот. При необходимости разрешите смену типа экскурсии.</p>
+            <CardSection title="Перенос в другую экскурсию">
+              <p className="admin-sub">Выберите одну доступную экскурсию. При необходимости разрешите смену типа экскурсии.</p>
               <div className="filters-row filters-row--wide">
                 <label className="inline-check">
                   <input
@@ -498,7 +501,7 @@ export default function BookingsPage() {
                   />
                   Разрешить смену типа экскурсии при переносе
                 </label>
-                {loadingCandidates && <span className="muted">Загрузка доступных слотов...</span>}
+                {loadingCandidates && <span className="muted">Загрузка доступных экскурсий...</span>}
               </div>
 
               <div className="table-wrap">
@@ -540,6 +543,18 @@ export default function BookingsPage() {
           </section>
         </div>
       )}
+
+      <StickyBulkBar selectedCount={selectedIds.length}>
+        <button className="btn" type="button" onClick={() => applyBulkStatus('PENDING')}>В ожидание</button>
+        <button className="btn btn-success" type="button" onClick={() => applyBulkStatus('CONFIRMED')}>Подтвердить заявки</button>
+        <button className="btn btn-danger" type="button" onClick={askBulkCancel}>Отменить заявки</button>
+        {scope === 'ACTIVE' && (
+          <button className="btn" type="button" onClick={askBulkArchive}>Переместить в архив</button>
+        )}
+        {scope === 'ARCHIVE' && (
+          <button className="btn" type="button" onClick={() => applyBulkArchive(false)}>Вернуть из архива</button>
+        )}
+      </StickyBulkBar>
 
       <ConfirmDialog
         open={confirmState.open}

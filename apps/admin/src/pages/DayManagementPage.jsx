@@ -155,7 +155,7 @@ export default function DayManagementPage() {
     const booked = calendarSlots.reduce((sum, slot) => sum + Number(slot.bookedCount || 0), 0)
     const capacity = calendarSlots.reduce((sum, slot) => sum + Number(slot.capacity || 0), 0)
     return [
-      { label: 'Слоты в видимом периоде', value: slots },
+      { label: 'Экскурсии в видимом периоде', value: slots },
       { label: 'Активные блокировки', value: blocks },
       { label: 'Занятые места', value: booked },
       { label: 'Свободные места', value: Math.max(capacity - booked, 0) },
@@ -311,7 +311,7 @@ export default function DayManagementPage() {
           priceBase: Number(createForm.priceBase),
         }),
       })
-    }, 'Слот создан')
+    }, 'Экскурсия создана')
   }
 
   const createSingleBlock = async () => {
@@ -361,7 +361,7 @@ export default function DayManagementPage() {
     setConfirmState({
       open: true,
       title: 'Удалить день',
-      message: 'Будут удалены все слоты за дату. Активные заявки перейдут в отмененные.',
+      message: 'Будут удалены все экскурсии за дату. Активные заявки перейдут в отмененные.',
       confirmLabel: 'Удалить день',
       danger: true,
       onConfirm: async () => {
@@ -371,7 +371,7 @@ export default function DayManagementPage() {
           removeBlocks: String(deleteDayForm.removeBlocks),
         })
         const result = await runWithHandling(() => authFetch(`/api/admin/schedules/by-date?${params.toString()}`, { method: 'DELETE' }))
-        setOperationResult(`Удалено слотов: ${result.deletedSchedulesCount}, отменено заявок: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
+        setOperationResult(`Удалено экскурсий: ${result.deletedSchedulesCount}, отменено заявок: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
       },
     })
   }
@@ -458,7 +458,7 @@ export default function DayManagementPage() {
           removeBlocks: String(rangeActionForm.removeBlocks),
         })
         const result = await runWithHandling(() => authFetch(`/api/admin/schedules/by-range?${params.toString()}`, { method: 'DELETE' }))
-        setOperationResult(`Дней: ${result.daysCount}, удалено слотов: ${result.deletedSchedulesCount}, отменено заявок: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
+        setOperationResult(`Дней: ${result.daysCount}, удалено экскурсий: ${result.deletedSchedulesCount}, отменено заявок: ${result.canceledBookingsCount}, удалено блокировок: ${result.deletedDateBlocksCount}`)
       },
     })
   }
@@ -490,12 +490,12 @@ export default function DayManagementPage() {
           method: 'PATCH',
           body: JSON.stringify({ capacity, priceBase }),
         }),
-      'Слот обновлен',
+      'Экскурсия обновлена',
     )
   }
 
   const removeSlotFromColumn = async (slotId) => {
-    await runWithHandling(() => authFetch(`/api/admin/schedules/${slotId}`, { method: 'DELETE' }), 'Слот удален')
+    await runWithHandling(() => authFetch(`/api/admin/schedules/${slotId}`, { method: 'DELETE' }), 'Экскурсия удалена')
     if (selectedSlotInfo?.id === slotId) {
       setSelectedSlotInfo(null)
       setSlotBookings([])
@@ -541,7 +541,7 @@ export default function DayManagementPage() {
   return (
     <AdminShell
       title="Управление днями"
-      subtitle="Календарь слева, действия справа, редактирование слотов и заявок ниже."
+      subtitle="Календарь слева, действия справа, редактирование экскурсий и заявок ниже."
       activeRoute="day-management"
       actions={
         <>
@@ -558,9 +558,9 @@ export default function DayManagementPage() {
         {loading && <p>Загрузка...</p>}
 
         <section className="day-layout-top">
-          <CardSection title="Календарь" subtitle="Клик по дню - режим дня. Выделить несколько дней - режим диапазона." className="day-calendar-card">
+          <CardSection title="Шаг 1. Выбрать период" subtitle="Клик по дню - режим дня. Выделить несколько дней - режим диапазона." className="day-calendar-card">
             <p className="admin-sub">Выберите день для точечных действий или диапазон для массовых операций.</p>
-            <div className="calendar-sticky">
+            <div className="calendar-sticky" data-tour-id="day-calendar">
               <CalendarBoard
                 events={calendarEvents}
                 onDateClick={onCalendarDateClick}
@@ -572,15 +572,16 @@ export default function DayManagementPage() {
           </CardSection>
 
           <CardSection
-            title={selectionMode === 'single' ? 'Действия для дня' : 'Действия для диапазона'}
+            title={selectionMode === 'single' ? 'Шаг 2. Действия для дня' : 'Шаг 2. Действия для диапазона'}
             subtitle={selectionMode === 'single' ? (selectedDate || 'Выберите день в календаре') : `${selectedRange.from || '...'} - ${selectedRange.to || '...'}`}
             className="day-actions-card"
           >
+            <p className="admin-sub" data-tour-id="day-actions">Сначала выберите период в календаре, затем примените нужную операцию в этом блоке.</p>
             {selectionMode === 'single' && (
               <>
                 <div className="day-actions-group">
-                  <h4>Создать слот</h4>
-                  <p className="admin-sub">Добавьте новый слот на выбранную дату с нужной вместимостью и ценой.</p>
+                  <h4>Создать экскурсию</h4>
+                  <p className="admin-sub">Добавьте новую экскурсию на выбранную дату с нужной вместимостью и ценой.</p>
                   <div className="filters-row">
                     <DatePickerField value={createForm.date} onChange={(value) => setCreateForm((v) => ({ ...v, date: value }))} />
                     <TimePickerField value={createForm.startTime} onChange={(value) => setCreateForm((v) => ({ ...v, startTime: value }))} />
@@ -611,7 +612,7 @@ export default function DayManagementPage() {
 
                 <div className="day-actions-group">
                   <h4>Удаление дня</h4>
-                  <p className="admin-sub">Удаляет все слоты за дату. Активные заявки будут отменены.</p>
+                  <p className="admin-sub">Удаляет все экскурсии за дату. Активные заявки будут отменены.</p>
                   <div className="filters-row">
                     <DatePickerField value={deleteDayForm.date} onChange={(value) => setDeleteDayForm((v) => ({ ...v, date: value }))} />
                     <label className="inline-check">
@@ -627,8 +628,8 @@ export default function DayManagementPage() {
             {selectionMode === 'range' && (
               <>
                 <div className="day-actions-group">
-                  <h4>Массовое создание слотов</h4>
-                  <p className="admin-sub">Создает слоты в выбранном диапазоне по дням недели и списку времени.</p>
+                  <h4>Массовое создание экскурсий</h4>
+                  <p className="admin-sub">Создает экскурсии в выбранном диапазоне по дням недели и списку времени.</p>
                   <div className="filters-row">
                     <DatePickerField value={rangeActionForm.dateFrom} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateFrom: value }))} />
                     <DatePickerField value={rangeActionForm.dateTo} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateTo: value }))} />
@@ -686,7 +687,7 @@ export default function DayManagementPage() {
 
                 <div className="day-actions-group">
                   <h4>Удаление диапазона</h4>
-                  <p className="admin-sub">Удаляет слоты за выбранный период. Активные заявки будут отменены.</p>
+                  <p className="admin-sub">Удаляет экскурсии за выбранный период. Активные заявки будут отменены.</p>
                   <div className="filters-row">
                     <label className="inline-check">
                       <input type="checkbox" checked={rangeActionForm.removeBlocks} onChange={(e) => setRangeActionForm((v) => ({ ...v, removeBlocks: e.target.checked }))} />
@@ -701,10 +702,11 @@ export default function DayManagementPage() {
         </section>
 
         <CardSection
-          title={selectionMode === 'single' ? 'Расписание выбранного дня' : 'Расписание выбранного диапазона'}
+          title={selectionMode === 'single' ? 'Шаг 3. Проверить расписание выбранного дня' : 'Шаг 3. Проверить расписание выбранного диапазона'}
           subtitle={selectionMode === 'single' ? (selectedDate || 'Сначала выберите день в календаре') : `Выбрано дней: ${selectedDates.length}`}
           className="day-layout-bottom"
         >
+          <p className="admin-sub" data-tour-id="day-results">Проверьте итоговые экскурсии, заявки и блокировки после каждого действия.</p>
           {!hasSelected && <p className="admin-sub">Выберите день или диапазон в календаре.</p>}
 
           {hasSelected && selectionMode === 'single' && (
@@ -744,7 +746,7 @@ export default function DayManagementPage() {
                     })}
                   </tbody>
                 </table>
-              {!dayColumnsData[selectedDate]?.slots?.length && <p className="admin-sub">Нет слотов на выбранный день.</p>}
+              {!dayColumnsData[selectedDate]?.slots?.length && <p className="admin-sub">Нет экскурсий на выбранный день.</p>}
             </div>
 
               {selectedSlotInfo && (
@@ -807,8 +809,8 @@ export default function DayManagementPage() {
                     <h4>{formatDateLabel(day)}</h4>
 
                     <div className="range-day-section">
-                      <strong>Слоты</strong>
-                      {!data.slots.length && <p className="admin-sub">Нет слотов</p>}
+                      <strong>Экскурсии</strong>
+                      {!data.slots.length && <p className="admin-sub">Нет экскурсий</p>}
                       {data.slots.map((slot) => {
                         const draft = slotDrafts[slot.id] || {}
                         return (

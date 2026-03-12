@@ -82,7 +82,7 @@ export default function SchedulesPage() {
     const totalCapacity = items.reduce((sum, item) => sum + Number(item.capacity || 0), 0)
     const totalBooked = items.reduce((sum, item) => sum + Number(item.bookedCount || 0), 0)
     return [
-      { label: 'Слотов', value: totalSlots },
+      { label: 'Экскурсий', value: totalSlots },
       { label: 'Всего мест', value: totalCapacity },
       { label: 'Занятые места', value: totalBooked },
       { label: 'Свободные места', value: Math.max(totalCapacity - totalBooked, 0) },
@@ -105,7 +105,7 @@ export default function SchedulesPage() {
         method: 'PATCH',
         body: JSON.stringify({ capacity, priceBase }),
       })
-      setMessage('Слот обновлен')
+      setMessage('Экскурсия обновлена')
       await loadSchedules()
     } catch (err) {
       setError(err.message)
@@ -115,15 +115,15 @@ export default function SchedulesPage() {
   const askRemove = (id) => {
     setConfirmState({
       open: true,
-      title: 'Удаление слота',
-      message: 'Слот будет удален без возможности восстановления. Связанные заявки будут затронуты по правилам системы.',
-      confirmLabel: 'Удалить слот',
+      title: 'Удаление экскурсии',
+      message: 'Экскурсия будет удалена без возможности восстановления. Связанные заявки будут затронуты по правилам системы.',
+      confirmLabel: 'Удалить экскурсию',
       danger: true,
       onConfirm: async () => {
         setConfirmState((v) => ({ ...v, open: false }))
         try {
           await authFetch(`/api/admin/schedules/${id}`, { method: 'DELETE' })
-          setMessage('Слот удален')
+          setMessage('Экскурсия удалена')
           await loadSchedules()
         } catch (err) {
           setError(err.message)
@@ -139,8 +139,8 @@ export default function SchedulesPage() {
 
   return (
     <AdminShell
-      title="Слоты"
-      subtitle="Редактирование слотов по дате и типу экскурсии."
+      title="Экскурсии"
+      subtitle="Редактирование экскурсий по дате и типу."
       activeRoute="schedules"
       actions={
         <>
@@ -150,12 +150,19 @@ export default function SchedulesPage() {
       }
     >
       <section className="admin-workspace">
+        <CardSection
+          title="Когда использовать этот экран"
+          helper="Этот раздел подходит для точечных правок: вместимость, цена и удаление конкретных экскурсий."
+          className="screen-helper"
+        >
+          <p className="admin-sub" data-tour-id="schedules-helper">Если нужно массово менять дни и диапазоны, используйте «Управление днями».</p>
+        </CardSection>
 
         <KpiCards items={kpiItems} />
 
         <CardSection title="Фильтры">
           <p className="admin-sub">Выберите дату и тип экскурсии, затем нажмите «Применить».</p>
-          <div className="filters-row">
+          <div className="filters-row" data-tour-id="schedules-filters">
             <DatePickerField value={date} onChange={setDate} />
             <select value={tourTypeId} onChange={(e) => setTourTypeId(e.target.value)}>
               <option value="">Все типы экскурсий</option>
@@ -172,7 +179,7 @@ export default function SchedulesPage() {
         {!loading && grouped.map(([groupDate, rows]) => (
           <CardSection key={groupDate} title={new Date(groupDate).toLocaleDateString('ru-RU')}>
             <p className="admin-sub">Изменяйте вместимость и цену прямо в таблице, затем сохраняйте по строке.</p>
-            <div className="table-wrap">
+            <div className="table-wrap" data-tour-id="schedules-table">
               <table className="table">
                 <thead>
                   <tr>

@@ -59,7 +59,7 @@ export default function TourTypesPage() {
     return [
       { label: 'Типов экскурсий', value: items.length },
       { label: 'Активных типов', value: active },
-      { label: 'Всего слотов', value: slots },
+      { label: 'Всего экскурсий', value: slots },
       { label: 'Активных заявок', value: bookings },
     ]
   }, [items])
@@ -132,14 +132,14 @@ export default function TourTypesPage() {
     setConfirmState({
       open: true,
       title: 'Удалить тип экскурсии',
-      message: `Все слоты типа «${item.name}» будут удалены, активные заявки будут отменены.`,
+      message: `Все экскурсии типа «${item.name}» будут удалены, активные заявки будут отменены.`,
       confirmLabel: 'Удалить полностью',
       danger: true,
       onConfirm: async () => {
         setConfirmState((v) => ({ ...v, open: false }))
         try {
           const result = await authFetch(`/api/admin/tour-types/${item.id}`, { method: 'DELETE' })
-          setMessage(`Тип удален. Слотов: ${result.deletedSchedulesCount}, отменено заявок: ${result.canceledBookingsCount}`)
+          setMessage(`Тип удален. Экскурсий: ${result.deletedSchedulesCount}, отменено заявок: ${result.canceledBookingsCount}`)
           await load()
         } catch (err) {
           setError(err.message)
@@ -166,12 +166,19 @@ export default function TourTypesPage() {
       }
     >
       <section className="admin-workspace">
+        <CardSection
+          title="Когда использовать этот экран"
+          helper="Здесь управляются типы экскурсий: видимость на сайте, размер группы и описание."
+          className="screen-helper"
+        >
+          <p className="admin-sub" data-tour-id="types-helper">Удаление типа выполняйте только после проверки связанных экскурсий и заявок.</p>
+        </CardSection>
 
         <KpiCards items={kpiItems} />
 
         <CardSection title={editing ? 'Редактирование типа' : 'Новый тип экскурсии'}>
-          <p className="admin-sub">Изменения влияют на доступность типа при создании новых заявок и слотов.</p>
-          <div className="filters-row filters-row--wide">
+          <p className="admin-sub">Изменения влияют на доступность типа при создании новых заявок и экскурсий.</p>
+          <div className="filters-row filters-row--wide" data-tour-id="types-form">
             <input type="text" placeholder="Название" value={form.name} onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))} />
             <input type="text" placeholder="Описание" value={form.description} onChange={(e) => setForm((v) => ({ ...v, description: e.target.value }))} />
             <input type="number" min="1" max="1000" value={form.maxPeople} onChange={(e) => setForm((v) => ({ ...v, maxPeople: e.target.value }))} />
@@ -190,8 +197,8 @@ export default function TourTypesPage() {
 
         {!loading && (
           <CardSection title="Список типов">
-            <p className="admin-sub">Деактивация скрывает тип на сайте. Полное удаление также удаляет связанные слоты и отменяет активные заявки.</p>
-            <div className="table-wrap">
+            <p className="admin-sub">Деактивация скрывает тип на сайте. Полное удаление также удаляет связанные экскурсии и отменяет активные заявки.</p>
+            <div className="table-wrap" data-tour-id="types-table">
               <table className="table">
                 <thead>
                   <tr>
@@ -200,7 +207,7 @@ export default function TourTypesPage() {
                     <th>Описание</th>
                     <th>Макс. группа</th>
                     <th>Статус</th>
-                    <th>Слоты</th>
+                    <th>Экскурсии</th>
                     <th>Активные заявки</th>
                     <th>Действия</th>
                   </tr>

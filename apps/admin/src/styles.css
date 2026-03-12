@@ -118,6 +118,8 @@ body {
 
 .admin-content {
   padding: 20px;
+  display: grid;
+  gap: 12px;
 }
 
 .admin-workspace {
@@ -275,6 +277,15 @@ button:focus,
 .btn {
   background: #fff;
   cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.1s ease;
+}
+
+.btn:hover {
+  border-color: #b6c8bc;
+}
+
+.btn:active {
+  transform: translateY(1px);
 }
 
 .btn-primary {
@@ -306,8 +317,13 @@ button:focus,
 .card-section {
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 12px;
+  padding: 14px;
   background: #fdfefd;
+}
+
+.screen-helper {
+  background: linear-gradient(180deg, #f8fcfa 0%, #fdfefd 100%);
+  border-left: 4px solid #b7d9c4;
 }
 
 .card-section-header {
@@ -339,6 +355,14 @@ button:focus,
   border-collapse: collapse;
 }
 
+.table tbody tr:nth-child(even) {
+  background: #fbfdfc;
+}
+
+.table tbody tr:hover {
+  background: #f2f8f4;
+}
+
 .table th,
 .table td {
   border-bottom: 1px solid var(--border);
@@ -351,6 +375,54 @@ button:focus,
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.row-actions-menu {
+  position: relative;
+}
+
+.row-actions-dropdown {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 220px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+  box-shadow: 0 14px 30px rgba(16, 34, 25, 0.14);
+}
+
+.sticky-bulk-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 10px 12px;
+  background: rgba(16, 34, 25, 0.1);
+  backdrop-filter: blur(8px);
+}
+
+.sticky-bulk-inner {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-workspace > .panel:first-child {
+  margin-top: 0;
 }
 
 .muted {
@@ -499,6 +571,39 @@ button:focus,
 
 .modal-sm {
   width: min(440px, 100%);
+}
+
+.tour-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1100;
+}
+
+.tour-spotlight {
+  position: absolute;
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+  border: 2px solid #d5f0df;
+  pointer-events: none;
+}
+
+.tour-card {
+  position: absolute;
+  z-index: 2;
+  width: min(340px, calc(100vw - 24px));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  padding: 12px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+}
+
+.tour-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .admin-datepicker-popper {
