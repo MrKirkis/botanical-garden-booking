@@ -1,7 +1,6 @@
 import { memo, useMemo } from 'react'
 import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
-import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin from '@fullcalendar/interaction'
 import ruLocale from '@fullcalendar/core/locales/ru'
 
@@ -11,23 +10,37 @@ function CalendarBoard({
   onRangeSelect,
   onEventClick,
   onDatesSet,
+  selectedDate,
+  selectedRange,
   initialView = 'dayGridMonth',
 }) {
-  const resolvedView = useMemo(() => {
-    if (typeof window === 'undefined') return initialView
-    if (window.innerWidth <= 768) return 'timeGridWeek'
-    return initialView
-  }, [initialView])
+  const resolvedView = useMemo(() => initialView, [initialView])
+
+  const toLocalDateKey = (date) => {
+    const y = date.getFullYear()
+    const m = String(date.getMonth() + 1).padStart(2, '0')
+    const d = String(date.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+
+  const dayCellClassNames = (arg) => {
+    const dateStr = toLocalDateKey(arg.date)
+    if (selectedDate && dateStr === selectedDate) return ['is-selected']
+    if (selectedRange?.from && selectedRange?.to) {
+      if (dateStr >= selectedRange.from && dateStr <= selectedRange.to) return ['is-in-range']
+    }
+    return []
+  }
 
   return (
     <div className="calendar-board">
       <FullCalendar
-        plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+        plugins={[dayGridPlugin, interactionPlugin]}
         initialView={resolvedView}
         headerToolbar={{
           left: 'prev,next today',
           center: 'title',
-          right: 'dayGridMonth,timeGridWeek,timeGridDay',
+          right: '',
         }}
         locales={[ruLocale]}
         locale="ru"
@@ -46,6 +59,7 @@ function CalendarBoard({
         select={onRangeSelect}
         eventClick={onEventClick}
         datesSet={onDatesSet}
+        dayCellClassNames={dayCellClassNames}
       />
     </div>
   )

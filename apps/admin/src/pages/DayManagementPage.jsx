@@ -566,6 +566,8 @@ export default function DayManagementPage() {
                 onDateClick={onCalendarDateClick}
                 onRangeSelect={onCalendarRangeSelect}
                 onDatesSet={onCalendarDatesSet}
+                selectedDate={selectedDate}
+                selectedRange={selectedRange}
                 initialView="dayGridMonth"
               />
             </div>
