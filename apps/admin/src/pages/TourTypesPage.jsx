@@ -170,15 +170,16 @@ export default function TourTypesPage() {
           title="Когда использовать этот экран"
           helper="Здесь управляются типы экскурсий: видимость на сайте, размер группы и описание."
           className="screen-helper"
+          tourId="types-helper"
         >
-          <p className="admin-sub" data-tour-id="types-helper">Удаление типа выполняйте только после проверки связанных экскурсий и заявок.</p>
+          <p className="admin-sub">Удаление типа выполняйте только после проверки связанных экскурсий и заявок.</p>
         </CardSection>
 
         <KpiCards items={kpiItems} />
 
-        <CardSection title={editing ? 'Редактирование типа' : 'Новый тип экскурсии'}>
+        <CardSection title={editing ? 'Редактирование типа' : 'Новый тип экскурсии'} tourId="types-form">
           <p className="admin-sub">Изменения влияют на доступность типа при создании новых заявок и экскурсий.</p>
-          <div className="filters-row filters-row--wide" data-tour-id="types-form">
+          <div className="filters-row filters-row--wide">
             <input type="text" placeholder="Название" value={form.name} onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))} />
             <input type="text" placeholder="Описание" value={form.description} onChange={(e) => setForm((v) => ({ ...v, description: e.target.value }))} />
             <input type="number" min="1" max="1000" value={form.maxPeople} onChange={(e) => setForm((v) => ({ ...v, maxPeople: e.target.value }))} />
@@ -196,9 +197,9 @@ export default function TourTypesPage() {
         {loading && <p>Загрузка...</p>}
 
         {!loading && (
-          <CardSection title="Список типов">
+          <CardSection title="Список типов" tourId="types-table">
             <p className="admin-sub">Деактивация скрывает тип на сайте. Полное удаление также удаляет связанные экскурсии и отменяет активные заявки.</p>
-            <div className="table-wrap" data-tour-id="types-table">
+            <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>

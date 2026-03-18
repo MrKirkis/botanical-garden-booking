@@ -558,9 +558,14 @@ export default function DayManagementPage() {
         {loading && <p>Загрузка...</p>}
 
         <section className="day-layout-top">
-          <CardSection title="Шаг 1. Выбрать период" subtitle="Клик по дню - режим дня. Выделить несколько дней - режим диапазона." className="day-calendar-card">
+          <CardSection
+            title="Шаг 1. Выбрать период"
+            subtitle="Клик по дню - режим дня. Выделить несколько дней - режим диапазона."
+            className="day-calendar-card"
+            tourId="day-calendar"
+          >
             <p className="admin-sub">Выберите день для точечных действий или диапазон для массовых операций.</p>
-            <div className="calendar-sticky" data-tour-id="day-calendar">
+            <div className="calendar-sticky">
               <CalendarBoard
                 events={calendarEvents}
                 onDateClick={onCalendarDateClick}
@@ -577,8 +582,9 @@ export default function DayManagementPage() {
             title={selectionMode === 'single' ? 'Шаг 2. Действия для дня' : 'Шаг 2. Действия для диапазона'}
             subtitle={selectionMode === 'single' ? (selectedDate || 'Выберите день в календаре') : `${selectedRange.from || '...'} - ${selectedRange.to || '...'}`}
             className="day-actions-card"
+            tourId="day-actions"
           >
-            <p className="admin-sub" data-tour-id="day-actions">Сначала выберите период в календаре, затем примените нужную операцию в этом блоке.</p>
+            <p className="admin-sub">Сначала выберите период в календаре, затем примените нужную операцию в этом блоке.</p>
             {selectionMode === 'single' && (
               <>
                 <div className="day-actions-group">
@@ -707,8 +713,9 @@ export default function DayManagementPage() {
           title={selectionMode === 'single' ? 'Шаг 3. Проверить расписание выбранного дня' : 'Шаг 3. Проверить расписание выбранного диапазона'}
           subtitle={selectionMode === 'single' ? (selectedDate || 'Сначала выберите день в календаре') : `Выбрано дней: ${selectedDates.length}`}
           className="day-layout-bottom"
+          tourId="day-results"
         >
-          <p className="admin-sub" data-tour-id="day-results">Проверьте итоговые экскурсии, заявки и блокировки после каждого действия.</p>
+          <p className="admin-sub">Проверьте итоговые экскурсии, заявки и блокировки после каждого действия.</p>
           {!hasSelected && <p className="admin-sub">Выберите день или диапазон в календаре.</p>}
 
           {hasSelected && selectionMode === 'single' && (

@@ -1,6 +1,6 @@
-export default function CardSection({ title, subtitle, helper, actions, children, className = '' }) {
+export default function CardSection({ title, subtitle, helper, actions, children, className = '', tourId }) {
   return (
-    <section className={`panel card-section ${className}`.trim()}>
+    <section className={`panel card-section ${className}`.trim()} data-tour-id={tourId}>
       {(title || subtitle || actions) && (
         <div className="card-section-header">
           <div>

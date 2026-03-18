@@ -154,15 +154,16 @@ export default function SchedulesPage() {
           title="Когда использовать этот экран"
           helper="Этот раздел подходит для точечных правок: вместимость, цена и удаление конкретных экскурсий."
           className="screen-helper"
+          tourId="schedules-helper"
         >
-          <p className="admin-sub" data-tour-id="schedules-helper">Если нужно массово менять дни и диапазоны, используйте «Управление днями».</p>
+          <p className="admin-sub">Если нужно массово менять дни и диапазоны, используйте «Управление днями».</p>
         </CardSection>
 
         <KpiCards items={kpiItems} />
 
-        <CardSection title="Фильтры">
+        <CardSection title="Фильтры" tourId="schedules-filters">
           <p className="admin-sub">Выберите дату и тип экскурсии, затем нажмите «Применить».</p>
-          <div className="filters-row" data-tour-id="schedules-filters">
+          <div className="filters-row">
             <DatePickerField value={date} onChange={setDate} />
             <select value={tourTypeId} onChange={(e) => setTourTypeId(e.target.value)}>
               <option value="">Все типы экскурсий</option>
@@ -177,9 +178,9 @@ export default function SchedulesPage() {
         {loading && <p>Загрузка...</p>}
 
         {!loading && grouped.map(([groupDate, rows]) => (
-          <CardSection key={groupDate} title={new Date(groupDate).toLocaleDateString('ru-RU')}>
+          <CardSection key={groupDate} title={new Date(groupDate).toLocaleDateString('ru-RU')} tourId="schedules-table">
             <p className="admin-sub">Изменяйте вместимость и цену прямо в таблице, затем сохраняйте по строке.</p>
-            <div className="table-wrap" data-tour-id="schedules-table">
+            <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>

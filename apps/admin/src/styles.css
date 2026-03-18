@@ -524,6 +524,14 @@ button:focus,
   background: transparent !important;
 }
 
+.fc .fc-daygrid-day.fc-day-past {
+  background: #f5f7f6 !important;
+}
+
+.fc .fc-daygrid-day.fc-day-past .fc-daygrid-day-number {
+  color: #9aa8a0;
+}
+
 .fc .fc-daygrid-day.is-selected,
 .fc .fc-daygrid-day.is-in-range {
   background: #e8f5ee !important;
@@ -552,6 +560,10 @@ button:focus,
   background: #dff3e7 !important;
   border-color: #94cfac !important;
   color: #0f5d33 !important;
+}
+
+.fc .fc-event-time {
+  display: none;
 }
 
 .fc-event-block {

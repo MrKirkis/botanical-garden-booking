@@ -383,9 +383,9 @@ export default function BookingsPage() {
           </p>
         </CardSection>
 
-        <CardSection title="Фильтры и поиск">
+        <CardSection title="Фильтры и поиск" tourId="bookings-filters">
           <p className="admin-sub">Фильтры применяются по кнопке «Применить». Поиск работает по имени, телефону, ID и типу экскурсии.</p>
-          <div className="filters-row filters-row--wide" data-tour-id="bookings-filters">
+          <div className="filters-row filters-row--wide">
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               {STATUS_LIST.map((value) => (
                 <option key={value || 'ALL'} value={value}>{value ? STATUS_LABEL[value] : 'Все статусы'}</option>
