@@ -9,6 +9,7 @@ import DatePickerField from '../components/admin/DatePickerField'
 import TimePickerField from '../components/admin/TimePickerField'
 import CalendarBoard from '../components/admin/CalendarBoard'
 import AdminShell from '../components/admin/AdminShell'
+import RowActionsMenu from '../components/admin/RowActionsMenu'
 
 const MAX_RANGE_DAYS = 31
 
@@ -105,6 +106,7 @@ export default function DayManagementPage() {
     open: false,
     title: '',
     message: '',
+    helper: '',
     onConfirm: null,
     danger: false,
     confirmLabel: 'Подтвердить',
@@ -119,6 +121,14 @@ export default function DayManagementPage() {
   }, [selectionMode, selectedDate, selectedRange.from, selectedRange.to])
 
   const selectedDatesSet = useMemo(() => new Set(selectedDates), [selectedDates])
+
+  const selectedSummary = useMemo(() => {
+    if (selectionMode === 'single') {
+      return selectedDate ? `Выбран день: ${formatDateLabel(selectedDate)}` : 'Выберите день в календаре'
+    }
+    if (!selectedRange.from || !selectedRange.to) return 'Выделите диапазон в календаре'
+    return `${formatDateLabel(selectedRange.from)} - ${formatDateLabel(selectedRange.to)}`
+  }, [selectionMode, selectedDate, selectedRange.from, selectedRange.to])
 
   useEffect(() => {
     setSelectedSlotInfo(null)
@@ -148,6 +158,12 @@ export default function DayManagementPage() {
 
     return map
   }, [calendarSlots, calendarBlocks, selectedDates, selectedDatesSet])
+
+  const resultSummary = useMemo(() => {
+    const slotCount = selectedDates.reduce((sum, day) => sum + (dayColumnsData[day]?.slots?.length || 0), 0)
+    const blockCount = selectedDates.reduce((sum, day) => sum + (dayColumnsData[day]?.blocks?.length || 0), 0)
+    return { slotCount, blockCount }
+  }, [dayColumnsData, selectedDates])
 
   const kpiItems = useMemo(() => {
     const slots = calendarSlots.length
@@ -362,6 +378,7 @@ export default function DayManagementPage() {
       open: true,
       title: 'Удалить день',
       message: 'Будут удалены все экскурсии за дату. Активные заявки перейдут в отмененные.',
+      helper: 'Используйте это действие только когда день нужно полностью очистить из расписания.',
       confirmLabel: 'Удалить день',
       danger: true,
       onConfirm: async () => {
@@ -448,6 +465,7 @@ export default function DayManagementPage() {
       open: true,
       title: 'Удалить диапазон',
       message: `Будут удалены данные за ${days.length} дн. Активные заявки перейдут в отмененные.`,
+      helper: 'Это массовое действие. Перед подтверждением проверьте диапазон и параметр удаления блокировок.',
       confirmLabel: 'Удалить диапазон',
       danger: true,
       onConfirm: async () => {
@@ -560,11 +578,27 @@ export default function DayManagementPage() {
         <section className="day-layout-top">
           <CardSection
             title="Шаг 1. Выбрать период"
-            subtitle="Клик по дню - режим дня. Выделить несколько дней - режим диапазона."
+            subtitle="Календарь задает рабочий режим. Можно переключиться вручную, если нужен один день или диапазон."
             className="day-calendar-card"
             tourId="day-calendar"
           >
-            <p className="admin-sub">Выберите день для точечных действий или диапазон для массовых операций.</p>
+            <div className="mode-switch" role="tablist" aria-label="Режим работы с календарем">
+              <button
+                type="button"
+                className={`btn ${selectionMode === 'single' ? 'btn-primary' : ''}`}
+                onClick={() => setSingleMode(selectedDate || selectedRange.from || toDateKey(new Date()))}
+              >
+                Один день
+              </button>
+              <button
+                type="button"
+                className={`btn ${selectionMode === 'range' ? 'btn-primary' : ''}`}
+                onClick={() => setRangeMode(selectedRange.from || selectedDate || toDateKey(new Date()), selectedRange.to || selectedDate || toDateKey(new Date()))}
+              >
+                Диапазон дней
+              </button>
+            </div>
+            <p className="admin-sub">{selectedSummary}</p>
             <div className="calendar-sticky">
               <CalendarBoard
                 events={calendarEvents}
@@ -580,11 +614,13 @@ export default function DayManagementPage() {
 
           <CardSection
             title={selectionMode === 'single' ? 'Шаг 2. Действия для дня' : 'Шаг 2. Действия для диапазона'}
-            subtitle={selectionMode === 'single' ? (selectedDate || 'Выберите день в календаре') : `${selectedRange.from || '...'} - ${selectedRange.to || '...'}`}
+            subtitle={selectedSummary}
+            helper={selectionMode === 'single'
+              ? 'Сначала выберите дату, затем используйте одну из трех операций: создать экскурсию, заблокировать день или удалить день.'
+              : 'Сначала выберите диапазон, затем выполните массовое создание, блокировку или удаление периода.'}
             className="day-actions-card"
             tourId="day-actions"
           >
-            <p className="admin-sub">Сначала выберите период в календаре, затем примените нужную операцию в этом блоке.</p>
             {selectionMode === 'single' && (
               <>
                 <div className="day-actions-group">
@@ -711,11 +747,13 @@ export default function DayManagementPage() {
 
         <CardSection
           title={selectionMode === 'single' ? 'Шаг 3. Проверить расписание выбранного дня' : 'Шаг 3. Проверить расписание выбранного диапазона'}
-          subtitle={selectionMode === 'single' ? (selectedDate || 'Сначала выберите день в календаре') : `Выбрано дней: ${selectedDates.length}`}
+          subtitle={selectionMode === 'single' ? selectedSummary : `Выбрано дней: ${selectedDates.length}`}
+          helper={selectionMode === 'single'
+            ? `Экскурсий: ${resultSummary.slotCount}. Блокировок: ${resultSummary.blockCount}.`
+            : `Всего экскурсий в диапазоне: ${resultSummary.slotCount}. Блокировок: ${resultSummary.blockCount}.`}
           className="day-layout-bottom"
           tourId="day-results"
         >
-          <p className="admin-sub">Проверьте итоговые экскурсии, заявки и блокировки после каждого действия.</p>
           {!hasSelected && <p className="admin-sub">Выберите день или диапазон в календаре.</p>}
 
           {hasSelected && selectionMode === 'single' && (
@@ -746,9 +784,14 @@ export default function DayManagementPage() {
                           <td>{Math.max(capacity - Number(slot.bookedCount || 0), 0)}</td>
                           <td><input type="number" min="0" max="100000" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} /></td>
                           <td className="actions">
-                            <button className="btn" type="button" onClick={() => loadSlotBookings(slot)}>Показать заявки</button>
                             <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
-                            <button className="btn btn-danger" type="button" onClick={() => removeSlotFromColumn(slot.id)}>Удалить</button>
+                            <RowActionsMenu
+                              label="Действия"
+                              actions={[
+                                { key: 'bookings', label: 'Показать заявки', onClick: () => loadSlotBookings(slot) },
+                                { key: 'remove', label: 'Удалить экскурсию', danger: true, onClick: () => removeSlotFromColumn(slot.id) },
+                              ]}
+                            />
                           </td>
                         </tr>
                       )
@@ -798,10 +841,15 @@ export default function DayManagementPage() {
                     <p>{block.tourType ? block.tourType.name : 'Глобально'}</p>
                     {block.reason && <p className="admin-sub">{block.reason}</p>}
                     <div className="filters-row">
-                      <button type="button" className="btn" onClick={() => toggleBlockFromColumn(block)}>
+                      <button type="button" className="btn btn-primary" onClick={() => toggleBlockFromColumn(block)}>
                         {block.isActive ? 'Деактивировать' : 'Активировать'}
                       </button>
-                      <button type="button" className="btn btn-danger" onClick={() => removeBlockFromColumn(block.id)}>Удалить</button>
+                      <RowActionsMenu
+                        label="Действия"
+                        actions={[
+                          { key: 'remove', label: 'Удалить блокировку', danger: true, onClick: () => removeBlockFromColumn(block.id) },
+                        ]}
+                      />
                     </div>
                   </div>
                 ))}
@@ -810,7 +858,13 @@ export default function DayManagementPage() {
           )}
 
           {hasSelected && selectionMode === 'range' && (
-            <section className="range-columns-board">
+            <section className="range-results-shell">
+              <div className="range-results-summary">
+                <span>Дней в работе: {selectedDates.length}</span>
+                <span>Экскурсий: {resultSummary.slotCount}</span>
+                <span>Блокировок: {resultSummary.blockCount}</span>
+              </div>
+              <section className="range-columns-board">
               {selectedDates.map((day) => {
                 const data = dayColumnsData[day] || { slots: [], blocks: [] }
                 return (
@@ -831,7 +885,12 @@ export default function DayManagementPage() {
                             </div>
                             <div className="filters-row">
                               <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
-                              <button className="btn btn-danger" type="button" onClick={() => removeSlotFromColumn(slot.id)}>Удалить</button>
+                              <RowActionsMenu
+                                label="Действия"
+                                actions={[
+                                  { key: 'remove', label: 'Удалить экскурсию', danger: true, onClick: () => removeSlotFromColumn(slot.id) },
+                                ]}
+                              />
                             </div>
                           </div>
                         )
@@ -846,10 +905,15 @@ export default function DayManagementPage() {
                           <p>{block.tourType ? block.tourType.name : 'Глобально'}</p>
                           {block.reason && <p className="admin-sub">{block.reason}</p>}
                           <div className="filters-row">
-                            <button type="button" className="btn" onClick={() => toggleBlockFromColumn(block)}>
+                            <button type="button" className="btn btn-primary" onClick={() => toggleBlockFromColumn(block)}>
                               {block.isActive ? 'Деактивировать' : 'Активировать'}
                             </button>
-                            <button type="button" className="btn btn-danger" onClick={() => removeBlockFromColumn(block.id)}>Удалить</button>
+                            <RowActionsMenu
+                              label="Действия"
+                              actions={[
+                                { key: 'remove', label: 'Удалить блокировку', danger: true, onClick: () => removeBlockFromColumn(block.id) },
+                              ]}
+                            />
                           </div>
                         </div>
                       ))}
@@ -857,6 +921,7 @@ export default function DayManagementPage() {
                   </article>
                 )
               })}
+              </section>
             </section>
           )}
         </CardSection>
@@ -866,6 +931,7 @@ export default function DayManagementPage() {
         open={confirmState.open}
         title={confirmState.title}
         message={confirmState.message}
+        helper={confirmState.helper}
         confirmLabel={confirmState.confirmLabel}
         danger={confirmState.danger}
         onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}

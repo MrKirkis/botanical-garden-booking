@@ -4,16 +4,29 @@ function getTooltipStyle(rect, placement) {
   if (!rect) return {}
 
   const gap = 12
+  const cardWidth = Math.min(340, window.innerWidth - 24)
   if (placement === 'left') {
-    return { top: rect.top + window.scrollY, left: Math.max(rect.left + window.scrollX - 360 - gap, 12) }
+    return {
+      top: Math.max(rect.top + window.scrollY, 12),
+      left: Math.max(rect.left + window.scrollX - cardWidth - gap, 12),
+    }
   }
   if (placement === 'right') {
-    return { top: rect.top + window.scrollY, left: rect.right + window.scrollX + gap }
+    return {
+      top: Math.max(rect.top + window.scrollY, 12),
+      left: Math.min(rect.right + window.scrollX + gap, window.scrollX + window.innerWidth - cardWidth - 12),
+    }
   }
   if (placement === 'top') {
-    return { top: Math.max(rect.top + window.scrollY - 170 - gap, 12), left: rect.left + window.scrollX }
+    return {
+      top: Math.max(rect.top + window.scrollY - 170 - gap, 12),
+      left: Math.min(rect.left + window.scrollX, window.scrollX + window.innerWidth - cardWidth - 12),
+    }
   }
-  return { top: rect.bottom + window.scrollY + gap, left: rect.left + window.scrollX }
+  return {
+    top: rect.bottom + window.scrollY + gap,
+    left: Math.min(rect.left + window.scrollX, window.scrollX + window.innerWidth - cardWidth - 12),
+  }
 }
 
 export default function GuidedTour({ open, steps = [], onClose, onDone, storageKey }) {
@@ -93,6 +106,7 @@ export default function GuidedTour({ open, steps = [], onClose, onDone, storageK
         <p className="admin-sub">{step.text}</p>
         <div className="filters-row">
           <button type="button" className="btn btn-primary" onClick={next}>{step.actionLabel || 'Дальше'}</button>
+          {stepIndex > 0 ? <button type="button" className="btn" onClick={() => setStepIndex((value) => value - 1)}>Назад</button> : null}
           <button type="button" className="btn" onClick={onClose}>Пропустить</button>
         </div>
       </section>

@@ -2,6 +2,7 @@ export default function ConfirmDialog({
   open,
   title,
   message,
+  helper,
   onConfirm,
   onCancel,
   confirmLabel = 'Подтвердить',
@@ -15,8 +16,9 @@ export default function ConfirmDialog({
       <section className="modal-card modal-sm">
         <h3>{title}</h3>
         <p className="admin-sub">{message}</p>
+        {helper ? <p className="admin-sub">{helper}</p> : null}
         <div className="filters-row">
-          <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm}>
+          <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`.trim()} onClick={onConfirm}>
             {confirmLabel}
           </button>
           <button type="button" className="btn" onClick={onCancel}>

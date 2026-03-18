@@ -6,6 +6,7 @@ import CardSection from '../components/admin/CardSection'
 import InlineAlert from '../components/admin/InlineAlert'
 import ConfirmDialog from '../components/admin/ConfirmDialog'
 import AdminShell from '../components/admin/AdminShell'
+import RowActionsMenu from '../components/admin/RowActionsMenu'
 
 const EMPTY_FORM = {
   id: null,
@@ -20,7 +21,15 @@ export default function TourTypesPage() {
   const [items, setItems] = useState([])
   const [form, setForm] = useState(EMPTY_FORM)
   const [editing, setEditing] = useState(false)
-  const [confirmState, setConfirmState] = useState({ open: false, title: '', message: '', onConfirm: null, danger: false, confirmLabel: 'Подтвердить' })
+  const [confirmState, setConfirmState] = useState({
+    open: false,
+    title: '',
+    message: '',
+    helper: '',
+    onConfirm: null,
+    danger: false,
+    confirmLabel: 'Подтвердить',
+  })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -54,12 +63,12 @@ export default function TourTypesPage() {
 
   const kpiItems = useMemo(() => {
     const active = items.filter((item) => item.isActive).length
-    const slots = items.reduce((sum, item) => sum + Number(item.slotsCount || 0), 0)
+    const schedules = items.reduce((sum, item) => sum + Number(item.slotsCount || 0), 0)
     const bookings = items.reduce((sum, item) => sum + Number(item.activeBookingsCount || 0), 0)
     return [
       { label: 'Типов экскурсий', value: items.length },
       { label: 'Активных типов', value: active },
-      { label: 'Всего экскурсий', value: slots },
+      { label: 'Всего экскурсий', value: schedules },
       { label: 'Активных заявок', value: bookings },
     ]
   }, [items])
@@ -132,7 +141,8 @@ export default function TourTypesPage() {
     setConfirmState({
       open: true,
       title: 'Удалить тип экскурсии',
-      message: `Все экскурсии типа «${item.name}» будут удалены, активные заявки будут отменены.`,
+      message: `Все экскурсии типа «${item.name}» будут удалены, а активные заявки отменены.`,
+      helper: 'Если нужно просто скрыть тип с сайта, безопаснее использовать деактивацию вместо полного удаления.',
       confirmLabel: 'Удалить полностью',
       danger: true,
       onConfirm: async () => {
@@ -156,7 +166,7 @@ export default function TourTypesPage() {
   return (
     <AdminShell
       title="Типы экскурсий"
-      subtitle="Создание и настройка типов экскурсий для сайта и заявок."
+      subtitle="Создание, редактирование и включение типов экскурсий для сайта и админки."
       activeRoute="tour-types"
       actions={
         <>
@@ -168,17 +178,20 @@ export default function TourTypesPage() {
       <section className="admin-workspace">
         <CardSection
           title="Когда использовать этот экран"
-          helper="Здесь управляются типы экскурсий: видимость на сайте, размер группы и описание."
+          helper="Здесь настраиваются типы экскурсий: название, описание, размер группы и видимость."
           className="screen-helper"
           tourId="types-helper"
         >
-          <p className="admin-sub">Удаление типа выполняйте только после проверки связанных экскурсий и заявок.</p>
+          <p className="admin-sub">Удаление выполняйте только после проверки связанных экскурсий и заявок. Для временного скрытия используйте деактивацию.</p>
         </CardSection>
 
         <KpiCards items={kpiItems} />
 
-        <CardSection title={editing ? 'Редактирование типа' : 'Новый тип экскурсии'} tourId="types-form">
-          <p className="admin-sub">Изменения влияют на доступность типа при создании новых заявок и экскурсий.</p>
+        <CardSection
+          title={editing ? 'Редактирование типа' : 'Новый тип экскурсии'}
+          helper="Изменения влияют на создание новых экскурсий и доступность выбора на сайте."
+          tourId="types-form"
+        >
           <div className="filters-row filters-row--wide">
             <input type="text" placeholder="Название" value={form.name} onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))} />
             <input type="text" placeholder="Описание" value={form.description} onChange={(e) => setForm((v) => ({ ...v, description: e.target.value }))} />
@@ -197,44 +210,62 @@ export default function TourTypesPage() {
         {loading && <p>Загрузка...</p>}
 
         {!loading && (
-          <CardSection title="Список типов" tourId="types-table">
-            <p className="admin-sub">Деактивация скрывает тип на сайте. Полное удаление также удаляет связанные экскурсии и отменяет активные заявки.</p>
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Название</th>
-                    <th>Описание</th>
-                    <th>Макс. группа</th>
-                    <th>Статус</th>
-                    <th>Экскурсии</th>
-                    <th>Активные заявки</th>
-                    <th>Действия</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.id}</td>
-                      <td>{item.name}</td>
-                      <td>{item.description}</td>
-                      <td>{item.maxPeople}</td>
-                      <td>{item.isActive ? 'Активен' : 'Отключен'}</td>
-                      <td>{item.slotsCount}</td>
-                      <td>{item.activeBookingsCount}</td>
-                      <td className="actions">
-                        <button type="button" className="btn btn-primary" onClick={() => openEdit(item)}>Изменить</button>
-                        <button type="button" className="btn" onClick={() => toggleActive(item)}>
-                          {item.isActive ? 'Деактивировать' : 'Активировать'}
-                        </button>
-                        <button type="button" className="btn btn-danger" onClick={() => askRemoveType(item)}>Удалить полностью</button>
-                      </td>
+          <CardSection
+            title="Список типов экскурсий"
+            helper="Главное действие в строке — изменить тип. Деактивация и удаление вынесены в меню действий."
+            tourId="types-list"
+          >
+            {!items.length && <p className="admin-sub">Типы экскурсий пока не созданы.</p>}
+            {!!items.length && (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Название</th>
+                      <th>Описание</th>
+                      <th>Макс. группа</th>
+                      <th>Статус</th>
+                      <th>Экскурсии</th>
+                      <th>Активные заявки</th>
+                      <th>Действия</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {items.map((item) => (
+                      <tr key={item.id}>
+                        <td>{item.id}</td>
+                        <td>{item.name}</td>
+                        <td>{item.description}</td>
+                        <td>{item.maxPeople}</td>
+                        <td>{item.isActive ? 'Активен' : 'Отключен'}</td>
+                        <td>{item.slotsCount}</td>
+                        <td>{item.activeBookingsCount}</td>
+                        <td className="actions">
+                          <button type="button" className="btn btn-primary" onClick={() => openEdit(item)}>Изменить</button>
+                          <RowActionsMenu
+                            label="Действия"
+                            actions={[
+                              {
+                                key: 'toggle',
+                                label: item.isActive ? 'Деактивировать' : 'Активировать',
+                                onClick: () => toggleActive(item),
+                              },
+                              {
+                                key: 'remove',
+                                label: 'Удалить полностью',
+                                danger: true,
+                                onClick: () => askRemoveType(item),
+                              },
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </CardSection>
         )}
       </section>
@@ -243,6 +274,7 @@ export default function TourTypesPage() {
         open={confirmState.open}
         title={confirmState.title}
         message={confirmState.message}
+        helper={confirmState.helper}
         confirmLabel={confirmState.confirmLabel}
         danger={confirmState.danger}
         onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}

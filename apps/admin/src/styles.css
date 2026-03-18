@@ -327,6 +327,12 @@ button:focus,
   border-left: 4px solid #b7d9c4;
 }
 
+.screen-helper h3,
+.day-actions-card h3,
+.day-layout-bottom h3 {
+  margin-bottom: 4px;
+}
+
 .card-section-header {
   display: flex;
   align-items: flex-start;
@@ -395,6 +401,11 @@ button:focus,
   display: grid;
   gap: 6px;
   box-shadow: 0 14px 30px rgba(16, 34, 25, 0.14);
+}
+
+.row-actions-dropdown .btn {
+  text-align: left;
+  justify-content: flex-start;
 }
 
 .sticky-bulk-bar {
@@ -683,6 +694,37 @@ button:focus,
   top: 14px;
 }
 
+.mode-switch {
+  display: inline-flex;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-soft);
+}
+
+.range-results-shell {
+  display: grid;
+  gap: 12px;
+}
+
+.range-results-summary {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.range-results-summary span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-soft);
+  color: var(--muted);
+}
+
 .range-columns-board {
   display: flex;
   gap: 12px;
@@ -699,6 +741,7 @@ button:focus,
   border-radius: 12px;
   background: #fff;
   padding: 10px;
+  align-self: flex-start;
 }
 
 .range-day-column h4 {
@@ -715,6 +758,10 @@ button:focus,
   padding: 8px;
   margin-top: 8px;
   background: var(--card-soft);
+}
+
+.range-slot-card .filters-row {
+  margin-top: 8px;
 }
 
 .range-slot-card p {

@@ -7,6 +7,7 @@ import InlineAlert from '../components/admin/InlineAlert'
 import DatePickerField from '../components/admin/DatePickerField'
 import ConfirmDialog from '../components/admin/ConfirmDialog'
 import AdminShell from '../components/admin/AdminShell'
+import RowActionsMenu from '../components/admin/RowActionsMenu'
 
 function localDateKey(value) {
   const d = new Date(value)
@@ -26,7 +27,15 @@ export default function SchedulesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [confirmState, setConfirmState] = useState({ open: false, title: '', message: '', onConfirm: null, danger: false, confirmLabel: 'Подтвердить' })
+  const [confirmState, setConfirmState] = useState({
+    open: false,
+    title: '',
+    message: '',
+    helper: '',
+    onConfirm: null,
+    danger: false,
+    confirmLabel: 'Подтвердить',
+  })
 
   const loadTours = useCallback(async () => {
     const data = await authFetch('/api/tours')
@@ -56,7 +65,7 @@ export default function SchedulesPage() {
     } finally {
       setLoading(false)
     }
-  }, [loadTours, loadSchedules, navigate])
+  }, [loadSchedules, loadTours, navigate])
 
   useEffect(() => {
     authFetch('/api/admin/me')
@@ -78,11 +87,11 @@ export default function SchedulesPage() {
   }, [items])
 
   const kpiItems = useMemo(() => {
-    const totalSlots = items.length
+    const totalSchedules = items.length
     const totalCapacity = items.reduce((sum, item) => sum + Number(item.capacity || 0), 0)
     const totalBooked = items.reduce((sum, item) => sum + Number(item.bookedCount || 0), 0)
     return [
-      { label: 'Экскурсий', value: totalSlots },
+      { label: 'Экскурсий', value: totalSchedules },
       { label: 'Всего мест', value: totalCapacity },
       { label: 'Занятые места', value: totalBooked },
       { label: 'Свободные места', value: Math.max(totalCapacity - totalBooked, 0) },
@@ -97,8 +106,16 @@ export default function SchedulesPage() {
     const draft = drafts[item.id] || {}
     const capacity = Number(draft.capacity ?? item.capacity)
     const priceBase = Number(draft.priceBase ?? item.priceBase)
-    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10000) return setError('Вместимость должна быть от 1 до 10000')
-    if (!Number.isFinite(priceBase) || priceBase < 0 || priceBase > 100000) return setError('Цена должна быть от 0 до 100000')
+
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10000) {
+      setError('Вместимость должна быть от 1 до 10000')
+      return
+    }
+
+    if (!Number.isFinite(priceBase) || priceBase < 0 || priceBase > 100000) {
+      setError('Цена должна быть от 0 до 100000')
+      return
+    }
 
     try {
       await authFetch(`/api/admin/schedules/${item.id}`, {
@@ -112,17 +129,18 @@ export default function SchedulesPage() {
     }
   }
 
-  const askRemove = (id) => {
+  const askRemove = (item) => {
     setConfirmState({
       open: true,
       title: 'Удаление экскурсии',
-      message: 'Экскурсия будет удалена без возможности восстановления. Связанные заявки будут затронуты по правилам системы.',
+      message: `Экскурсия ${item.startTime} · ${item.tourType.name} будет удалена без восстановления.`,
+      helper: 'Используйте удаление только для ошибочно созданных экскурсий. Для массовых изменений переходите в «Управление днями».',
       confirmLabel: 'Удалить экскурсию',
       danger: true,
       onConfirm: async () => {
         setConfirmState((v) => ({ ...v, open: false }))
         try {
-          await authFetch(`/api/admin/schedules/${id}`, { method: 'DELETE' })
+          await authFetch(`/api/admin/schedules/${item.id}`, { method: 'DELETE' })
           setMessage('Экскурсия удалена')
           await loadSchedules()
         } catch (err) {
@@ -140,7 +158,7 @@ export default function SchedulesPage() {
   return (
     <AdminShell
       title="Экскурсии"
-      subtitle="Редактирование экскурсий по дате и типу."
+      subtitle="Точечное редактирование экскурсии по дате, времени, цене и вместимости."
       activeRoute="schedules"
       actions={
         <>
@@ -152,22 +170,27 @@ export default function SchedulesPage() {
       <section className="admin-workspace">
         <CardSection
           title="Когда использовать этот экран"
-          helper="Этот раздел подходит для точечных правок: вместимость, цена и удаление конкретных экскурсий."
+          helper="Подходит для точечных правок одной экскурсии: цена, вместимость и удаление."
           className="screen-helper"
           tourId="schedules-helper"
         >
-          <p className="admin-sub">Если нужно массово менять дни и диапазоны, используйте «Управление днями».</p>
+          <p className="admin-sub">Если нужно массово управлять днями, диапазонами и блокировками, используйте «Управление днями».</p>
         </CardSection>
 
         <KpiCards items={kpiItems} />
 
-        <CardSection title="Фильтры" tourId="schedules-filters">
-          <p className="admin-sub">Выберите дату и тип экскурсии, затем нажмите «Применить».</p>
+        <CardSection
+          title="Фильтры"
+          helper="Сначала сузьте список по дате и типу экскурсии, затем откройте нужную строку."
+          tourId="schedules-filters"
+        >
           <div className="filters-row">
             <DatePickerField value={date} onChange={setDate} />
             <select value={tourTypeId} onChange={(e) => setTourTypeId(e.target.value)}>
               <option value="">Все типы экскурсий</option>
-              {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              {tourTypes.map((item) => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
             </select>
             <button type="button" className="btn btn-primary" onClick={loadAll}>Применить</button>
           </div>
@@ -177,51 +200,88 @@ export default function SchedulesPage() {
         <InlineAlert type="error" message={error} onClose={() => setError('')} autoHideMs={5000} />
         {loading && <p>Загрузка...</p>}
 
-        {!loading && grouped.map(([groupDate, rows]) => (
-          <CardSection key={groupDate} title={new Date(groupDate).toLocaleDateString('ru-RU')} tourId="schedules-table">
-            <p className="admin-sub">Изменяйте вместимость и цену прямо в таблице, затем сохраняйте по строке.</p>
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Время</th>
-                    <th>Тип</th>
-                    <th>Занято мест</th>
-                    <th>Вместимость</th>
-                    <th>Свободно</th>
-                    <th>Цена</th>
-                    <th>Действия</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((item) => {
-                    const currentCapacity = Number(drafts[item.id]?.capacity ?? item.capacity)
-                    return (
-                      <tr key={item.id}>
-                        <td>{item.startTime}</td>
-                        <td>{item.tourType.name}</td>
-                        <td>{item.bookedCount}</td>
-                        <td><input type="number" min="1" max="10000" value={drafts[item.id]?.capacity ?? item.capacity} onChange={(e) => updateDraft(item.id, 'capacity', e.target.value)} /></td>
-                        <td>{Math.max(currentCapacity - Number(item.bookedCount || 0), 0)}</td>
-                        <td><input type="number" min="0" max="100000" value={drafts[item.id]?.priceBase ?? Number(item.priceBase)} onChange={(e) => updateDraft(item.id, 'priceBase', e.target.value)} /></td>
-                        <td className="actions">
-                          <button className="btn btn-primary" type="button" onClick={() => save(item)}>Сохранить</button>
-                          <button className="btn btn-danger" type="button" onClick={() => askRemove(item.id)}>Удалить</button>
-                        </td>
+        {!loading && (
+          <CardSection
+            title="Список экскурсий"
+            subtitle={`Найдено дат: ${grouped.length}`}
+            helper="Главное действие в строке — сохранить изменения. Удаление доступно через меню действий."
+            tourId="schedules-list"
+          >
+            {!grouped.length && <p className="admin-sub">По текущим фильтрам экскурсий не найдено.</p>}
+            {grouped.map(([groupDate, rows]) => (
+              <section key={groupDate} className="schedule-group">
+                <div className="card-section-header">
+                  <div>
+                    <h3>{new Date(groupDate).toLocaleDateString('ru-RU')}</h3>
+                    <p className="admin-sub">Редактируйте вместимость и цену прямо в таблице.</p>
+                  </div>
+                </div>
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Время</th>
+                        <th>Тип экскурсии</th>
+                        <th>Занято мест</th>
+                        <th>Вместимость</th>
+                        <th>Свободно</th>
+                        <th>Цена</th>
+                        <th>Действия</th>
                       </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody>
+                      {rows.map((item) => {
+                        const currentCapacity = Number(drafts[item.id]?.capacity ?? item.capacity)
+                        return (
+                          <tr key={item.id}>
+                            <td>{item.startTime}</td>
+                            <td>{item.tourType.name}</td>
+                            <td>{item.bookedCount}</td>
+                            <td>
+                              <input
+                                type="number"
+                                min="1"
+                                max="10000"
+                                value={drafts[item.id]?.capacity ?? item.capacity}
+                                onChange={(e) => updateDraft(item.id, 'capacity', e.target.value)}
+                              />
+                            </td>
+                            <td>{Math.max(currentCapacity - Number(item.bookedCount || 0), 0)}</td>
+                            <td>
+                              <input
+                                type="number"
+                                min="0"
+                                max="100000"
+                                value={drafts[item.id]?.priceBase ?? Number(item.priceBase)}
+                                onChange={(e) => updateDraft(item.id, 'priceBase', e.target.value)}
+                              />
+                            </td>
+                            <td className="actions">
+                              <button className="btn btn-primary" type="button" onClick={() => save(item)}>Сохранить</button>
+                              <RowActionsMenu
+                                label="Действия"
+                                actions={[
+                                  { key: 'remove', label: 'Удалить экскурсию', danger: true, onClick: () => askRemove(item) },
+                                ]}
+                              />
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ))}
           </CardSection>
-        ))}
+        )}
       </section>
 
       <ConfirmDialog
         open={confirmState.open}
         title={confirmState.title}
         message={confirmState.message}
+        helper={confirmState.helper}
         confirmLabel={confirmState.confirmLabel}
         danger={confirmState.danger}
         onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}

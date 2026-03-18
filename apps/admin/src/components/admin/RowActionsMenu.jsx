@@ -8,12 +8,13 @@ export default function RowActionsMenu({ actions = [], label = 'Действия
     const onClick = (event) => {
       if (!rootRef.current?.contains(event.target)) setOpen(false)
     }
+
     document.addEventListener('mousedown', onClick)
     return () => document.removeEventListener('mousedown', onClick)
   }, [])
 
   return (
-    <div className="row-actions-menu" ref={rootRef} data-tour-id="bookings-row-actions">
+    <div className="row-actions-menu" ref={rootRef}>
       <button type="button" className="btn" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
         {label}
       </button>
@@ -23,7 +24,7 @@ export default function RowActionsMenu({ actions = [], label = 'Действия
             <button
               key={action.key}
               type="button"
-              className={`btn ${action.danger ? 'btn-danger' : ''}`}
+              className={`btn ${action.danger ? 'btn-danger' : ''}`.trim()}
               onClick={() => {
                 setOpen(false)
                 action.onClick?.()

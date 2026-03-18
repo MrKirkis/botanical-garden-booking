@@ -57,7 +57,7 @@ export default function BookingsPage() {
   const [editing, setEditing] = useState(false)
   const [candidateSlots, setCandidateSlots] = useState([])
   const [loadingCandidates, setLoadingCandidates] = useState(false)
-  const [confirmState, setConfirmState] = useState({ open: false, title: '', message: '', onConfirm: null, danger: false, confirmLabel: 'Подтвердить' })
+  const [confirmState, setConfirmState] = useState({ open: false, title: '', message: '', helper: '', onConfirm: null, danger: false, confirmLabel: 'Подтвердить' })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -292,6 +292,7 @@ export default function BookingsPage() {
       open: true,
       title: 'Массовая отмена заявок',
       message: `Вы уверены, что хотите отменить выбранные заявки: ${selectedIds.length}?`,
+      helper: 'Заявки останутся в истории, но работать с ними как с активными уже не получится.',
       confirmLabel: 'Отменить заявки',
       danger: true,
       onConfirm: async () => {
@@ -306,6 +307,7 @@ export default function BookingsPage() {
       open: true,
       title: 'Отменить заявку',
       message: 'Статус заявки будет изменен на «Отменена».',
+      helper: 'Если нужно просто убрать заявку из активного списка, используйте архив вместо отмены.',
       confirmLabel: 'Отменить заявку',
       danger: true,
       onConfirm: async () => {
@@ -320,6 +322,7 @@ export default function BookingsPage() {
       open: true,
       title: 'Переместить заявку в архив',
       message: 'Заявка будет скрыта из активных и попадет во вкладку «Архив».',
+      helper: 'Это безопасное действие: заявка не удаляется и может быть возвращена позже.',
       confirmLabel: 'Переместить в архив',
       danger: false,
       onConfirm: async () => {
@@ -334,6 +337,7 @@ export default function BookingsPage() {
       open: true,
       title: 'Массовое архивирование',
       message: `Переместить в архив выбранные заявки: ${selectedIds.length}?`,
+      helper: 'Архив полезен для завершенных и неактуальных заявок, когда удаление не требуется.',
       confirmLabel: 'Переместить в архив',
       danger: false,
       onConfirm: async () => {
@@ -402,7 +406,7 @@ export default function BookingsPage() {
         {loading && <p>Загрузка...</p>}
 
         {!loading && (
-          <CardSection title="Список заявок" subtitle={`Найдено: ${filteredItems.length}`}>
+          <CardSection title="Список заявок" subtitle={`Найдено: ${filteredItems.length}`} helper="Открывайте заявку для редактирования и переноса. Вторичные действия доступны через меню строки." tourId="bookings-table">
             <div className="table-wrap">
               <table className="table">
                 <thead>
@@ -412,8 +416,8 @@ export default function BookingsPage() {
                     </th>
                     <th>Создано</th>
                     <th>Клиент</th>
-                    <th>Экскурсия</th>
-                    <th>Экскурсия</th>
+                    <th>Тип экскурсии</th>
+                    <th>Дата и время</th>
                     <th>Участники</th>
                     <th>Статус</th>
                     <th>Действия</th>
@@ -544,7 +548,7 @@ export default function BookingsPage() {
         </div>
       )}
 
-      <StickyBulkBar selectedCount={selectedIds.length}>
+      <StickyBulkBar selectedCount={selectedIds.length} entityLabel="заявок">
         <button className="btn" type="button" onClick={() => applyBulkStatus('PENDING')}>В ожидание</button>
         <button className="btn btn-success" type="button" onClick={() => applyBulkStatus('CONFIRMED')}>Подтвердить заявки</button>
         <button className="btn btn-danger" type="button" onClick={askBulkCancel}>Отменить заявки</button>
@@ -560,6 +564,7 @@ export default function BookingsPage() {
         open={confirmState.open}
         title={confirmState.title}
         message={confirmState.message}
+        helper={confirmState.helper}
         confirmLabel={confirmState.confirmLabel}
         danger={confirmState.danger}
         onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}
