@@ -12,6 +12,7 @@ function CalendarBoard({
   onDatesSet,
   selectedDate,
   selectedRange,
+  selectionAnchor,
   initialView = 'dayGridMonth',
 }) {
   const resolvedView = useMemo(() => initialView, [initialView])
@@ -26,6 +27,7 @@ function CalendarBoard({
   const dayCellClassNames = (arg) => {
     const dateStr = toLocalDateKey(arg.date)
     if (selectedDate && dateStr === selectedDate) return ['is-selected']
+    if (selectionAnchor && dateStr === selectionAnchor) return ['is-selected']
     if (selectedRange?.from && selectedRange?.to) {
       if (dateStr >= selectedRange.from && dateStr <= selectedRange.to) return ['is-in-range']
     }

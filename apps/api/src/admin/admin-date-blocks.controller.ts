@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
+import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import { Prisma } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { AdminGuard } from '../auth/admin.guard'
@@ -47,9 +47,21 @@ export class AdminDateBlocksController {
         date: { gte: range.start, lte: range.end },
         tourTypeId,
       },
-      select: { id: true },
+      include: { tourType: true },
     })
-    if (existing) throw new ConflictException('Date block already exists')
+
+    if (existing) {
+      const item = await this.prisma.dateBlock.update({
+        where: { id: existing.id },
+        data: {
+          isActive: true,
+          reason: body.reason?.trim() || null,
+        },
+        include: { tourType: true },
+      })
+
+      return { item }
+    }
 
     const item = await this.prisma.dateBlock.create({
       data: {

@@ -72,6 +72,10 @@ function normalizeRange(from, to) {
   return from <= to ? { from, to } : { from: to, to: from }
 }
 
+function getBlockScopeLabel(tourType) {
+  return tourType ? tourType.name : 'Вся дата'
+}
+
 function formatDateLabel(value) {
   return new Date(`${value}T00:00:00`).toLocaleDateString('ru-RU', {
     day: '2-digit',
@@ -92,6 +96,7 @@ export default function DayManagementPage() {
   const [selectionMode, setSelectionMode] = useState('single')
   const [selectedDate, setSelectedDate] = useState('')
   const [selectedRange, setSelectedRange] = useState({ from: '', to: '' })
+  const [rangeSelectionStart, setRangeSelectionStart] = useState('')
 
   const [createForm, setCreateForm] = useState(DEFAULT_CREATE)
   const [singleBlockForm, setSingleBlockForm] = useState(DEFAULT_SINGLE_BLOCK)
@@ -126,9 +131,12 @@ export default function DayManagementPage() {
     if (selectionMode === 'single') {
       return selectedDate ? `Выбран день: ${formatDateLabel(selectedDate)}` : 'Выберите день в календаре'
     }
-    if (!selectedRange.from || !selectedRange.to) return 'Выделите диапазон в календаре'
+    if (rangeSelectionStart && (!selectedRange.from || !selectedRange.to)) {
+      return `Начало диапазона: ${formatDateLabel(rangeSelectionStart)}. Выберите конечную дату.`
+    }
+    if (!selectedRange.from || !selectedRange.to) return 'Выберите первую дату диапазона в календаре'
     return `${formatDateLabel(selectedRange.from)} - ${formatDateLabel(selectedRange.to)}`
-  }, [selectionMode, selectedDate, selectedRange.from, selectedRange.to])
+  }, [selectionMode, selectedDate, selectedRange.from, selectedRange.to, rangeSelectionStart])
 
   useEffect(() => {
     setSelectedSlotInfo(null)
@@ -164,6 +172,8 @@ export default function DayManagementPage() {
     const blockCount = selectedDates.reduce((sum, day) => sum + (dayColumnsData[day]?.blocks?.length || 0), 0)
     return { slotCount, blockCount }
   }, [dayColumnsData, selectedDates])
+
+  const isRangeSelectionPending = selectionMode === 'range' && (!selectedRange.from || !selectedRange.to)
 
   const kpiItems = useMemo(() => {
     const slots = calendarSlots.length
@@ -260,6 +270,8 @@ export default function DayManagementPage() {
   const setSingleMode = useCallback((date) => {
     setSelectionMode('single')
     setSelectedDate(date)
+    setSelectedRange({ from: '', to: '' })
+    setRangeSelectionStart('')
     setCreateForm((prev) => ({ ...prev, date }))
     setSingleBlockForm((prev) => ({ ...prev, date }))
     setDeleteDayForm((prev) => ({ ...prev, date }))
@@ -274,6 +286,8 @@ export default function DayManagementPage() {
     }
 
     setSelectionMode('range')
+    setSelectedDate('')
+    setRangeSelectionStart('')
     setSelectedRange(normalized)
     setRangeActionForm((prev) => ({
       ...prev,
@@ -283,17 +297,39 @@ export default function DayManagementPage() {
     return true
   }, [])
 
+  const startRangeSelection = useCallback((date = '') => {
+    setSelectionMode('range')
+    setSelectedDate('')
+    setSelectedRange({ from: '', to: '' })
+    setRangeSelectionStart(date)
+    setRangeActionForm((prev) => ({
+      ...prev,
+      dateFrom: date,
+      dateTo: '',
+    }))
+  }, [])
+
   const onCalendarDateClick = useCallback((info) => {
     const date = toDateKey(info.date)
     info.view.calendar.unselect()
+    if (selectionMode === 'range') {
+      if (!rangeSelectionStart) {
+        startRangeSelection(date)
+        return
+      }
+      setRangeMode(rangeSelectionStart, date)
+      return
+    }
     setSingleMode(date)
-  }, [setSingleMode])
+  }, [rangeSelectionStart, selectionMode, setRangeMode, setSingleMode, startRangeSelection])
 
   const onCalendarRangeSelect = useCallback((info) => {
     const from = toDateKey(info.start)
     const to = toDateKey(new Date(info.end.getTime() - 24 * 60 * 60 * 1000))
+    info.view.calendar.unselect()
+    if (from === to) return
     const ok = setRangeMode(from, to)
-    if (!ok) info.view.calendar.unselect()
+    if (!ok) return
   }, [setRangeMode])
 
   const onCalendarDatesSet = useCallback(async (info) => {
@@ -422,7 +458,7 @@ export default function DayManagementPage() {
     setOperationResult(`Создано: ${result.createdCount}, пропущено существующих: ${result.skippedExisting}, пропущено из-за блокировок: ${result.skippedBlocked}`)
   }
 
-  const runRangeBlocksOperation = async () => {
+  const runRangeBlocksOperation = async (operation = rangeActionForm.blockOperation) => {
     const normalized = normalizeRange(rangeActionForm.dateFrom, rangeActionForm.dateTo)
     const days = eachDate(normalized.from, normalized.to)
     if (!days.length) {
@@ -442,11 +478,15 @@ export default function DayManagementPage() {
           to: normalized.to,
           tourTypeId: rangeActionForm.blockTourTypeId ? Number(rangeActionForm.blockTourTypeId) : undefined,
           reason: rangeActionForm.blockReason || undefined,
-          operation: rangeActionForm.blockOperation,
+          operation,
         }),
       }),
     )
-    setOperationResult(`Диапазон дней: ${result.daysCount}, затронуто блокировок: ${result.affectedCount}`)
+    setOperationResult(
+      operation === 'create'
+        ? `Заблокировано дней: ${result.affectedCount} из ${result.daysCount}`
+        : `Разблокировано дней: ${result.affectedCount} из ${result.daysCount}`,
+    )
   }
 
   const askDeleteRange = () => {
@@ -520,19 +560,15 @@ export default function DayManagementPage() {
     }
   }
 
-  const toggleBlockFromColumn = async (block) => {
+  const setBlockActiveState = async (blockId, isActive, successMessage) => {
     await runWithHandling(
       () =>
-        authFetch(`/api/admin/date-blocks/${block.id}`, {
+        authFetch(`/api/admin/date-blocks/${blockId}`, {
           method: 'PATCH',
-          body: JSON.stringify({ isActive: !block.isActive }),
+          body: JSON.stringify({ isActive }),
         }),
-      'Блокировка обновлена',
+      successMessage,
     )
-  }
-
-  const removeBlockFromColumn = async (blockId) => {
-    await runWithHandling(() => authFetch(`/api/admin/date-blocks/${blockId}`, { method: 'DELETE' }), 'Блокировка удалена')
   }
 
   const logout = () => {
@@ -593,7 +629,7 @@ export default function DayManagementPage() {
               <button
                 type="button"
                 className={`btn ${selectionMode === 'range' ? 'btn-primary' : ''}`}
-                onClick={() => setRangeMode(selectedRange.from || selectedDate || toDateKey(new Date()), selectedRange.to || selectedDate || toDateKey(new Date()))}
+                onClick={() => startRangeSelection(selectedRange.from || selectedDate || '')}
               >
                 Диапазон дней
               </button>
@@ -607,6 +643,7 @@ export default function DayManagementPage() {
                 onDatesSet={onCalendarDatesSet}
                 selectedDate={selectedDate}
                 selectedRange={selectedRange}
+                selectionAnchor={selectionMode === 'range' ? rangeSelectionStart : ''}
                 initialView="dayGridMonth"
               />
             </div>
@@ -618,9 +655,14 @@ export default function DayManagementPage() {
             helper={selectionMode === 'single'
               ? 'Сначала выберите дату, затем используйте одну из трех операций: создать экскурсию, заблокировать день или удалить день.'
               : 'Сначала выберите диапазон, затем выполните массовое создание, блокировку или удаление периода.'}
-            className="day-actions-card"
+            className={`day-actions-card ${isRangeSelectionPending ? 'is-disabled' : ''}`}
             tourId="day-actions"
           >
+            {selectionMode === 'range' && isRangeSelectionPending && (
+              <div className="disabled-note">
+                Сначала выберите диапазон полностью: первая дата задает начало, вторая дата задает конец.
+              </div>
+            )}
             {selectionMode === 'single' && (
               <>
                 <div className="day-actions-group">
@@ -641,7 +683,9 @@ export default function DayManagementPage() {
 
                 <div className="day-actions-group">
                   <h4>Блокировка дня</h4>
-                  <p className="admin-sub">Блокировка закрывает дату полностью или только для выбранного типа экскурсии.</p>
+                  <p className="admin-sub">Блокировка закрывает возможность пользователям записаться на дату полностью или только для выбранного типа экскурсии.</p>
+                  <p className="admin-sub">Данные при этом не удаляются</p>
+
                   <div className="filters-row">
                     <DatePickerField value={singleBlockForm.date} onChange={(value) => setSingleBlockForm((v) => ({ ...v, date: value }))} />
                     <select value={singleBlockForm.tourTypeId} onChange={(e) => setSingleBlockForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
@@ -670,7 +714,7 @@ export default function DayManagementPage() {
             )}
 
             {selectionMode === 'range' && (
-              <>
+              <fieldset className="disabled-fieldset" disabled={isRangeSelectionPending}>
                 <div className="day-actions-group">
                   <h4>Массовое создание экскурсий</h4>
                   <p className="admin-sub">Создает экскурсии в выбранном диапазоне по дням недели и списку времени.</p>
@@ -712,20 +756,30 @@ export default function DayManagementPage() {
                 </div>
 
                 <div className="day-actions-group">
-                  <h4>Массовые блокировки</h4>
-                  <p className="admin-sub">Создайте, деактивируйте или удалите блокировки сразу для диапазона дат.</p>
+                  <h4>Массовое блокирование</h4>
+                  <p className="admin-sub">Заблокируйте или разблокируйте выбранный диапазон. Данные экскурсий и заявок при этом не удаляются.</p>
                   <div className="filters-row">
-                    <select value={rangeActionForm.blockOperation} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockOperation: e.target.value }))}>
-                      <option value="create">Создать блокировки</option>
-                      <option value="deactivate">Деактивировать блокировки</option>
-                      <option value="delete">Удалить блокировки</option>
-                    </select>
+                    <DatePickerField value={rangeActionForm.dateFrom} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateFrom: value }))} />
+                    <DatePickerField value={rangeActionForm.dateTo} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateTo: value }))} />
                     <select value={rangeActionForm.blockTourTypeId} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockTourTypeId: e.target.value }))}>
                       <option value="">Глобально</option>
                       {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
-                    <input type="text" value={rangeActionForm.blockReason} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockReason: e.target.value }))} placeholder="Причина (для создания)" />
-                    <button className="btn btn-primary" type="button" onClick={runRangeBlocksOperation}>Применить</button>
+                    <input type="text" value={rangeActionForm.blockReason} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockReason: e.target.value }))} placeholder="Причина блокировки" />
+                    <button
+                      className="btn btn-primary"
+                      type="button"
+                      onClick={() => runRangeBlocksOperation('create')}
+                    >
+                      Заблокировать
+                    </button>
+                    <button
+                      className="btn"
+                      type="button"
+                      onClick={() => runRangeBlocksOperation('deactivate')}
+                    >
+                      Разблокировать
+                    </button>
                   </div>
                 </div>
 
@@ -740,7 +794,7 @@ export default function DayManagementPage() {
                     <button className="btn btn-danger" type="button" onClick={askDeleteRange}>Удалить диапазон</button>
                   </div>
                 </div>
-              </>
+              </fieldset>
             )}
           </CardSection>
         </section>
@@ -838,18 +892,16 @@ export default function DayManagementPage() {
                 {!dayColumnsData[selectedDate]?.blocks?.length && <p className="admin-sub">Нет блокировок на выбранный день.</p>}
                 {(dayColumnsData[selectedDate]?.blocks || []).map((block) => (
                   <div key={block.id} className="range-slot-card">
-                    <p>{block.tourType ? block.tourType.name : 'Глобально'}</p>
+                    <p>{getBlockScopeLabel(block.tourType)}</p>
                     {block.reason && <p className="admin-sub">{block.reason}</p>}
                     <div className="filters-row">
-                      <button type="button" className="btn btn-primary" onClick={() => toggleBlockFromColumn(block)}>
-                        {block.isActive ? 'Деактивировать' : 'Активировать'}
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => setBlockActiveState(block.id, false, 'Дата разблокирована')}
+                      >
+                        Разблокировать
                       </button>
-                      <RowActionsMenu
-                        label="Действия"
-                        actions={[
-                          { key: 'remove', label: 'Удалить блокировку', danger: true, onClick: () => removeBlockFromColumn(block.id) },
-                        ]}
-                      />
                     </div>
                   </div>
                 ))}
@@ -902,18 +954,16 @@ export default function DayManagementPage() {
                       {!data.blocks.length && <p className="admin-sub">Нет блокировок</p>}
                       {data.blocks.map((block) => (
                         <div key={block.id} className="range-slot-card">
-                          <p>{block.tourType ? block.tourType.name : 'Глобально'}</p>
+                          <p>{getBlockScopeLabel(block.tourType)}</p>
                           {block.reason && <p className="admin-sub">{block.reason}</p>}
                           <div className="filters-row">
-                            <button type="button" className="btn btn-primary" onClick={() => toggleBlockFromColumn(block)}>
-                              {block.isActive ? 'Деактивировать' : 'Активировать'}
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              onClick={() => setBlockActiveState(block.id, false, 'Дата разблокирована')}
+                            >
+                              Разблокировать
                             </button>
-                            <RowActionsMenu
-                              label="Действия"
-                              actions={[
-                                { key: 'remove', label: 'Удалить блокировку', danger: true, onClick: () => removeBlockFromColumn(block.id) },
-                              ]}
-                            />
                           </div>
                         </div>
                       ))}

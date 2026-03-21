@@ -703,6 +703,26 @@ button:focus,
   background: var(--card-soft);
 }
 
+.disabled-note {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px dashed #c9d5ce;
+  border-radius: 10px;
+  background: #f7faf8;
+  color: var(--muted);
+}
+
+.disabled-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.card-section.is-disabled .disabled-fieldset {
+  opacity: 0.58;
+}
+
 .range-results-shell {
   display: grid;
   gap: 12px;
