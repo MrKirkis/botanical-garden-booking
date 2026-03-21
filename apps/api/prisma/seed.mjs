@@ -31,20 +31,27 @@ function isWeekend(date) {
 async function ensureBaseTourTypes() {
   const result = []
   for (const type of BASE_TOUR_TYPES) {
-    const item = await prisma.tourType.upsert({
+    const existing = await prisma.tourType.findFirst({
       where: { name: type.name },
-      update: {
-        description: type.description,
-        maxPeople: type.maxPeople,
-        isActive: true,
-      },
-      create: {
-        name: type.name,
-        description: type.description,
-        maxPeople: type.maxPeople,
-        isActive: true,
-      },
     })
+
+    const item = existing
+      ? await prisma.tourType.update({
+          where: { id: existing.id },
+          data: {
+            description: type.description,
+            maxPeople: type.maxPeople,
+            isActive: true,
+          },
+        })
+      : await prisma.tourType.create({
+          data: {
+            name: type.name,
+            description: type.description,
+            maxPeople: type.maxPeople,
+            isActive: true,
+          },
+        })
     result.push({ ...item, basePrice: type.basePrice })
   }
   return result
