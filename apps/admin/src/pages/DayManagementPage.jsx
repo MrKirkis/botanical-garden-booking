@@ -12,6 +12,9 @@ import AdminShell from '../components/admin/AdminShell'
 import RowActionsMenu from '../components/admin/RowActionsMenu'
 
 const MAX_RANGE_DAYS = 31
+const CAPACITY_LIMITS = { min: 1, max: 10000 }
+const PRICE_LIMITS = { min: 0, max: 100000 }
+const REASON_MAX_LENGTH = 200
 
 const DEFAULT_CREATE = {
   date: '',
@@ -82,6 +85,78 @@ function formatDateLabel(value) {
     month: '2-digit',
     weekday: 'short',
   })
+}
+
+function sanitizeIntegerInput(value, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
+  const digitsOnly = String(value ?? '').replace(/[^\d]/g, '')
+  if (!digitsOnly) return ''
+  const normalized = String(Number.parseInt(digitsOnly, 10))
+  if (!normalized) return ''
+  const numeric = Number(normalized)
+  if (!Number.isFinite(numeric)) return ''
+  return String(Math.min(Math.max(numeric, min), max))
+}
+
+function parseIntegerField(value, { min = 0, max = Number.MAX_SAFE_INTEGER, label = 'Поле' } = {}) {
+  if (value === '' || value === null || value === undefined) {
+    return { ok: false, error: `${label} обязательно` }
+  }
+
+  const numeric = Number(value)
+  if (!Number.isInteger(numeric) || numeric < min || numeric > max) {
+    return { ok: false, error: `${label} должно быть от ${min} до ${max}` }
+  }
+
+  return { ok: true, value: numeric }
+}
+
+function sanitizeTextInput(value, maxLength = REASON_MAX_LENGTH) {
+  return String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .replace(/^\s+/, '')
+    .slice(0, maxLength)
+}
+
+function sanitizeTimeInput(value) {
+  const cleaned = String(value ?? '')
+    .replace(/[^\d:, ]/g, '')
+    .replace(/\s+/g, '')
+
+  const parts = cleaned
+    .split(',')
+    .map((part) => part.slice(0, 5))
+
+  return parts.join(',')
+}
+
+function isValidTimeValue(value) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value ?? ''))
+}
+
+function parseTimeList(value) {
+  const rawItems = String(value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+
+  if (!rawItems.length) {
+    return { ok: false, error: 'Укажите хотя бы одно время' }
+  }
+
+  const uniqueItems = []
+  for (const item of rawItems) {
+    if (!isValidTimeValue(item)) {
+      return { ok: false, error: `Некорректное время: ${item}` }
+    }
+    if (!uniqueItems.includes(item)) uniqueItems.push(item)
+  }
+
+  return { ok: true, value: uniqueItems }
+}
+
+function sanitizeWeekdays(value) {
+  const list = Array.isArray(value) ? value : []
+  return [...new Set(list.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7))].sort((a, b) => a - b)
 }
 
 export default function DayManagementPage() {
@@ -352,6 +427,21 @@ export default function DayManagementPage() {
       setError('Заполните дату и тип экскурсии')
       return
     }
+    if (!isValidTimeValue(createForm.startTime)) {
+      setError('Укажите корректное время в формате ЧЧ:ММ')
+      return
+    }
+    const capacityResult = parseIntegerField(createForm.capacity, { ...CAPACITY_LIMITS, label: 'Вместимость' })
+    if (!capacityResult.ok) {
+      setError(capacityResult.error)
+      return
+    }
+    const priceResult = parseIntegerField(createForm.priceBase, { ...PRICE_LIMITS, label: 'Цена' })
+    if (!priceResult.ok) {
+      setError(priceResult.error)
+      return
+    }
+
     await runWithHandling(async () => {
       await authFetch('/api/admin/schedules', {
         method: 'POST',
@@ -359,8 +449,8 @@ export default function DayManagementPage() {
           date: createForm.date,
           startTime: createForm.startTime,
           tourTypeId: Number(createForm.tourTypeId),
-          capacity: Number(createForm.capacity),
-          priceBase: Number(createForm.priceBase),
+          capacity: capacityResult.value,
+          priceBase: priceResult.value,
         }),
       })
     }, 'Экскурсия создана')
@@ -371,13 +461,14 @@ export default function DayManagementPage() {
       setError('Выберите дату блокировки')
       return
     }
+    const reason = sanitizeTextInput(singleBlockForm.reason)
     await runWithHandling(async () => {
       await authFetch('/api/admin/date-blocks', {
         method: 'POST',
         body: JSON.stringify({
           date: singleBlockForm.date,
           tourTypeId: singleBlockForm.tourTypeId ? Number(singleBlockForm.tourTypeId) : undefined,
-          reason: singleBlockForm.reason || undefined,
+          reason: reason || undefined,
         }),
       })
       setSingleBlockForm((prev) => ({ ...prev, reason: '' }))
@@ -440,17 +531,42 @@ export default function DayManagementPage() {
       setError(`Максимальный диапазон: ${MAX_RANGE_DAYS} день(дней)`)
       return
     }
+    if (!rangeActionForm.tourTypeId) {
+      setError('Выберите тип экскурсии')
+      return
+    }
+    const weekdays = sanitizeWeekdays(rangeActionForm.weekdays)
+    if (!weekdays.length) {
+      setError('Выберите хотя бы один день недели')
+      return
+    }
+    const timesResult = parseTimeList(rangeActionForm.times)
+    if (!timesResult.ok) {
+      setError(timesResult.error)
+      return
+    }
+    const capacityResult = parseIntegerField(rangeActionForm.capacity, { ...CAPACITY_LIMITS, label: 'Вместимость' })
+    if (!capacityResult.ok) {
+      setError(capacityResult.error)
+      return
+    }
+    const priceResult = parseIntegerField(rangeActionForm.priceBase, { ...PRICE_LIMITS, label: 'Цена' })
+    if (!priceResult.ok) {
+      setError(priceResult.error)
+      return
+    }
+
     const result = await runWithHandling(async () =>
       authFetch('/api/admin/schedules/bulk/range', {
         method: 'POST',
         body: JSON.stringify({
           dateFrom: normalized.from,
           dateTo: normalized.to,
-          weekdays: rangeActionForm.weekdays,
-          times: String(rangeActionForm.times).split(',').map((v) => v.trim()).filter(Boolean),
+          weekdays,
+          times: timesResult.value,
           tourTypeId: Number(rangeActionForm.tourTypeId),
-          capacity: Number(rangeActionForm.capacity),
-          priceBase: Number(rangeActionForm.priceBase),
+          capacity: capacityResult.value,
+          priceBase: priceResult.value,
           skipExisting: Boolean(rangeActionForm.skipExisting),
         }),
       }),
@@ -469,6 +585,7 @@ export default function DayManagementPage() {
       setError(`Максимальный диапазон: ${MAX_RANGE_DAYS} день(дней)`)
       return
     }
+    const reason = sanitizeTextInput(rangeActionForm.blockReason)
 
     const result = await runWithHandling(async () =>
       authFetch('/api/admin/date-blocks/bulk-range', {
@@ -477,7 +594,7 @@ export default function DayManagementPage() {
           from: normalized.from,
           to: normalized.to,
           tourTypeId: rangeActionForm.blockTourTypeId ? Number(rangeActionForm.blockTourTypeId) : undefined,
-          reason: rangeActionForm.blockReason || undefined,
+          reason: reason || undefined,
           operation,
         }),
       }),
@@ -524,21 +641,28 @@ export default function DayManagementPage() {
   const updateSlotDraft = (slotId, field, value) => {
     setSlotDrafts((prev) => ({
       ...prev,
-      [slotId]: { ...(prev[slotId] || {}), [field]: value },
+      [slotId]: {
+        ...(prev[slotId] || {}),
+        [field]:
+          field === 'capacity'
+            ? sanitizeIntegerInput(value, CAPACITY_LIMITS)
+            : field === 'priceBase'
+              ? sanitizeIntegerInput(value, PRICE_LIMITS)
+              : value,
+      },
     }))
   }
 
   const saveSlotFromColumn = async (slot) => {
     const draft = slotDrafts[slot.id] || {}
-    const capacity = Number(draft.capacity ?? slot.capacity)
-    const priceBase = Number(draft.priceBase ?? slot.priceBase)
-
-    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10000) {
-      setError('Вместимость должна быть от 1 до 10000')
+    const capacityResult = parseIntegerField(draft.capacity ?? slot.capacity, { ...CAPACITY_LIMITS, label: 'Вместимость' })
+    if (!capacityResult.ok) {
+      setError(capacityResult.error)
       return
     }
-    if (!Number.isFinite(priceBase) || priceBase < 0 || priceBase > 100000) {
-      setError('Цена должна быть от 0 до 100000')
+    const priceResult = parseIntegerField(draft.priceBase ?? slot.priceBase, { ...PRICE_LIMITS, label: 'Цена' })
+    if (!priceResult.ok) {
+      setError(priceResult.error)
       return
     }
 
@@ -546,7 +670,7 @@ export default function DayManagementPage() {
       () =>
         authFetch(`/api/admin/schedules/${slot.id}`, {
           method: 'PATCH',
-          body: JSON.stringify({ capacity, priceBase }),
+          body: JSON.stringify({ capacity: capacityResult.value, priceBase: priceResult.value }),
         }),
       'Экскурсия обновлена',
     )
@@ -675,8 +799,8 @@ export default function DayManagementPage() {
                       <option value="">Тип экскурсии</option>
                       {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
-                    <input type="number" min="1" max="10000" value={createForm.capacity} onChange={(e) => setCreateForm((v) => ({ ...v, capacity: e.target.value }))} placeholder="Мест" />
-                    <input type="number" min="0" max="100000" value={createForm.priceBase} onChange={(e) => setCreateForm((v) => ({ ...v, priceBase: e.target.value }))} placeholder="Цена" />
+                    <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={createForm.capacity} onChange={(e) => setCreateForm((v) => ({ ...v, capacity: sanitizeIntegerInput(e.target.value, CAPACITY_LIMITS) }))} placeholder="Мест" />
+                    <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={createForm.priceBase} onChange={(e) => setCreateForm((v) => ({ ...v, priceBase: sanitizeIntegerInput(e.target.value, PRICE_LIMITS) }))} placeholder="Цена" />
                     <button className="btn btn-primary" type="button" onClick={createSingleSlot}>Добавить</button>
                   </div>
                 </div>
@@ -692,7 +816,7 @@ export default function DayManagementPage() {
                       <option value="">Глобально</option>
                       {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
-                    <input type="text" value={singleBlockForm.reason} onChange={(e) => setSingleBlockForm((v) => ({ ...v, reason: e.target.value }))} placeholder="Причина" />
+                    <input type="text" maxLength={REASON_MAX_LENGTH} value={singleBlockForm.reason} onChange={(e) => setSingleBlockForm((v) => ({ ...v, reason: sanitizeTextInput(e.target.value) }))} placeholder="Причина" />
                     <button className="btn btn-primary" type="button" onClick={createSingleBlock}>Заблокировать</button>
                     <button className="btn" type="button" onClick={unblockSingleDay}>Разблокировать</button>
                   </div>
@@ -725,9 +849,9 @@ export default function DayManagementPage() {
                       <option value="">Тип экскурсии</option>
                       {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
-                    <input type="text" value={rangeActionForm.times} onChange={(e) => setRangeActionForm((v) => ({ ...v, times: e.target.value }))} placeholder="10:00,12:00,14:00" />
-                    <input type="number" min="1" max="10000" value={rangeActionForm.capacity} onChange={(e) => setRangeActionForm((v) => ({ ...v, capacity: e.target.value }))} placeholder="Мест" />
-                    <input type="number" min="0" max="100000" value={rangeActionForm.priceBase} onChange={(e) => setRangeActionForm((v) => ({ ...v, priceBase: e.target.value }))} placeholder="Цена" />
+                    <input type="text" inputMode="text" value={rangeActionForm.times} onChange={(e) => setRangeActionForm((v) => ({ ...v, times: sanitizeTimeInput(e.target.value) }))} placeholder="10:00,12:00,14:00" />
+                    <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={rangeActionForm.capacity} onChange={(e) => setRangeActionForm((v) => ({ ...v, capacity: sanitizeIntegerInput(e.target.value, CAPACITY_LIMITS) }))} placeholder="Мест" />
+                    <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={rangeActionForm.priceBase} onChange={(e) => setRangeActionForm((v) => ({ ...v, priceBase: sanitizeIntegerInput(e.target.value, PRICE_LIMITS) }))} placeholder="Цена" />
                     <label className="inline-check">
                       <input type="checkbox" checked={rangeActionForm.skipExisting} onChange={(e) => setRangeActionForm((v) => ({ ...v, skipExisting: e.target.checked }))} />
                       Пропускать существующие
@@ -743,9 +867,9 @@ export default function DayManagementPage() {
                           onChange={(e) =>
                             setRangeActionForm((v) => ({
                               ...v,
-                              weekdays: e.target.checked
+                              weekdays: sanitizeWeekdays(e.target.checked
                                 ? [...v.weekdays, day].sort((a, b) => a - b)
-                                : v.weekdays.filter((x) => x !== day),
+                                : v.weekdays.filter((x) => x !== day)),
                             }))
                           }
                         />
@@ -765,7 +889,7 @@ export default function DayManagementPage() {
                       <option value="">Глобально</option>
                       {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
-                    <input type="text" value={rangeActionForm.blockReason} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockReason: e.target.value }))} placeholder="Причина блокировки" />
+                    <input type="text" maxLength={REASON_MAX_LENGTH} value={rangeActionForm.blockReason} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockReason: sanitizeTextInput(e.target.value) }))} placeholder="Причина блокировки" />
                     <button
                       className="btn btn-primary"
                       type="button"
@@ -834,9 +958,9 @@ export default function DayManagementPage() {
                           <td>{slot.startTime}</td>
                           <td>{slot.tourType.name}</td>
                           <td>{slot.bookedCount}</td>
-                          <td><input type="number" min="1" max="10000" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} /></td>
+                          <td><input type="number" min="1" max="10000" inputMode="numeric" step="1" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} /></td>
                           <td>{Math.max(capacity - Number(slot.bookedCount || 0), 0)}</td>
-                          <td><input type="number" min="0" max="100000" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} /></td>
+                          <td><input type="number" min="0" max="100000" inputMode="numeric" step="1" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} /></td>
                           <td className="actions">
                             <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
                             <RowActionsMenu
@@ -932,8 +1056,8 @@ export default function DayManagementPage() {
                           <div key={slot.id} className="range-slot-card">
                             <p>{slot.startTime} · {slot.tourType.name}</p>
                             <div className="filters-row">
-                              <input type="number" min="1" max="10000" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} />
-                              <input type="number" min="0" max="100000" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} />
+                              <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} />
+                              <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} />
                             </div>
                             <div className="filters-row">
                               <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>

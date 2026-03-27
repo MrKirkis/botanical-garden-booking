@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 
@@ -15,11 +16,52 @@ function toTimeString(date) {
   return `${hh}:${mm}`
 }
 
+function formatTimeDraft(value) {
+  const digits = String(value ?? '').replace(/\D/g, '').slice(0, 4)
+  if (digits.length <= 2) return digits
+  return `${digits.slice(0, 2)}:${digits.slice(2)}`
+}
+
+function parseManualTime(value) {
+  const match = String(value ?? '').match(/^(\d{2}):(\d{2})$/)
+  if (!match) return null
+
+  const [, hours, minutes] = match
+  const hh = Number(hours)
+  const mm = Number(minutes)
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null
+
+  return `${hours}:${minutes}`
+}
+
 export default function TimePickerField({ value, onChange }) {
+  const [draftValue, setDraftValue] = useState(String(value || ''))
+
+  useEffect(() => {
+    setDraftValue(String(value || ''))
+  }, [value])
+
   return (
     <DatePicker
       selected={parseTime(value)}
-      onChange={(date) => onChange(toTimeString(date))}
+      value={draftValue}
+      onChange={(date) => {
+        const nextValue = toTimeString(date)
+        setDraftValue(nextValue)
+        onChange(nextValue)
+      }}
+      onChangeRaw={(event) => {
+        const nextDraft = formatTimeDraft(event.target.value)
+        setDraftValue(nextDraft)
+
+        if (!nextDraft) {
+          onChange('')
+          return
+        }
+
+        const parsed = parseManualTime(nextDraft)
+        if (parsed) onChange(parsed)
+      }}
       showTimeSelect
       showTimeSelectOnly
       timeIntervals={15}
