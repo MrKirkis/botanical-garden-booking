@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import interactionPlugin from '@fullcalendar/interaction'
@@ -7,6 +7,7 @@ import ruLocale from '@fullcalendar/core/locales/ru'
 function CalendarBoard({
   events,
   onDateClick,
+  onDayAreaClick,
   onRangeSelect,
   onEventClick,
   onDatesSet,
@@ -16,6 +17,11 @@ function CalendarBoard({
   initialView = 'dayGridMonth',
 }) {
   const resolvedView = useMemo(() => initialView, [initialView])
+  const onDayAreaClickRef = useRef(onDayAreaClick)
+
+  useEffect(() => {
+    onDayAreaClickRef.current = onDayAreaClick
+  }, [onDayAreaClick])
 
   const toLocalDateKey = (date) => {
     const y = date.getFullYear()
@@ -62,6 +68,20 @@ function CalendarBoard({
         eventClick={onEventClick}
         datesSet={onDatesSet}
         dayCellClassNames={dayCellClassNames}
+        dayCellDidMount={(arg) => {
+          const eventsArea = arg.el.querySelector('.fc-daygrid-day-events')
+          if (!eventsArea) return
+
+          eventsArea.style.cursor = 'pointer'
+          const handleClick = () => onDayAreaClickRef.current?.(arg.date)
+          eventsArea.addEventListener('click', handleClick)
+          arg.el._dayEventsClickCleanup = () => {
+            eventsArea.removeEventListener('click', handleClick)
+          }
+        }}
+        dayCellWillUnmount={(arg) => {
+          arg.el._dayEventsClickCleanup?.()
+        }}
       />
     </div>
   )

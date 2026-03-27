@@ -472,6 +472,17 @@ button:focus,
   white-space: nowrap;
 }
 
+.admin-field-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.admin-field-control .admin-sub {
+  margin: 0;
+}
+
 .weekday-row {
   display: flex;
   gap: 10px;

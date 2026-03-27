@@ -159,6 +159,15 @@ function sanitizeWeekdays(value) {
   return [...new Set(list.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7))].sort((a, b) => a - b)
 }
 
+function FieldControl({ label, children }) {
+  return (
+    <label className="admin-field-control">
+      <span className="admin-sub">{label}</span>
+      {children}
+    </label>
+  )
+}
+
 export default function DayManagementPage() {
   const navigate = useNavigate()
   const lastCalendarRangeRef = useRef({ from: '', to: '' })
@@ -384,9 +393,8 @@ export default function DayManagementPage() {
     }))
   }, [])
 
-  const onCalendarDateClick = useCallback((info) => {
-    const date = toDateKey(info.date)
-    info.view.calendar.unselect()
+  const handleCalendarDateSelection = useCallback((date, calendarApi) => {
+    calendarApi?.unselect?.()
     if (selectionMode === 'range') {
       if (!rangeSelectionStart) {
         startRangeSelection(date)
@@ -397,6 +405,11 @@ export default function DayManagementPage() {
     }
     setSingleMode(date)
   }, [rangeSelectionStart, selectionMode, setRangeMode, setSingleMode, startRangeSelection])
+
+  const onCalendarDateClick = useCallback((info) => {
+    const date = toDateKey(info.date)
+    handleCalendarDateSelection(date, info.view.calendar)
+  }, [handleCalendarDateSelection])
 
   const onCalendarRangeSelect = useCallback((info) => {
     const from = toDateKey(info.start)
@@ -763,6 +776,7 @@ export default function DayManagementPage() {
               <CalendarBoard
                 events={calendarEvents}
                 onDateClick={onCalendarDateClick}
+                onDayAreaClick={(date) => handleCalendarDateSelection(toDateKey(date))}
                 onRangeSelect={onCalendarRangeSelect}
                 onDatesSet={onCalendarDatesSet}
                 selectedDate={selectedDate}
@@ -793,14 +807,24 @@ export default function DayManagementPage() {
                   <h4>Создать экскурсию</h4>
                   <p className="admin-sub">Добавьте новую экскурсию на выбранную дату с нужной вместимостью и ценой.</p>
                   <div className="filters-row">
-                    <DatePickerField value={createForm.date} onChange={(value) => setCreateForm((v) => ({ ...v, date: value }))} />
-                    <TimePickerField value={createForm.startTime} onChange={(value) => setCreateForm((v) => ({ ...v, startTime: value }))} />
-                    <select value={createForm.tourTypeId} onChange={(e) => setCreateForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
-                      <option value="">Тип экскурсии</option>
-                      {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
-                    <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={createForm.capacity} onChange={(e) => setCreateForm((v) => ({ ...v, capacity: sanitizeIntegerInput(e.target.value, CAPACITY_LIMITS) }))} placeholder="Мест" />
-                    <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={createForm.priceBase} onChange={(e) => setCreateForm((v) => ({ ...v, priceBase: sanitizeIntegerInput(e.target.value, PRICE_LIMITS) }))} placeholder="Цена" />
+                    <FieldControl label="Дата экскурсии">
+                      <DatePickerField value={createForm.date} onChange={(value) => setCreateForm((v) => ({ ...v, date: value }))} />
+                    </FieldControl>
+                    <FieldControl label="Время начала">
+                      <TimePickerField value={createForm.startTime} onChange={(value) => setCreateForm((v) => ({ ...v, startTime: value }))} />
+                    </FieldControl>
+                    <FieldControl label="Тип экскурсии">
+                      <select value={createForm.tourTypeId} onChange={(e) => setCreateForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
+                        <option value="">Тип экскурсии</option>
+                        {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                      </select>
+                    </FieldControl>
+                    <FieldControl label="Количество мест">
+                      <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={createForm.capacity} onChange={(e) => setCreateForm((v) => ({ ...v, capacity: sanitizeIntegerInput(e.target.value, CAPACITY_LIMITS) }))} placeholder="Мест" />
+                    </FieldControl>
+                    <FieldControl label="Базовая цена">
+                      <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={createForm.priceBase} onChange={(e) => setCreateForm((v) => ({ ...v, priceBase: sanitizeIntegerInput(e.target.value, PRICE_LIMITS) }))} placeholder="Цена" />
+                    </FieldControl>
                     <button className="btn btn-primary" type="button" onClick={createSingleSlot}>Добавить</button>
                   </div>
                 </div>
@@ -811,12 +835,18 @@ export default function DayManagementPage() {
                   <p className="admin-sub">Данные при этом не удаляются</p>
 
                   <div className="filters-row">
-                    <DatePickerField value={singleBlockForm.date} onChange={(value) => setSingleBlockForm((v) => ({ ...v, date: value }))} />
-                    <select value={singleBlockForm.tourTypeId} onChange={(e) => setSingleBlockForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
-                      <option value="">Глобально</option>
-                      {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
-                    <input type="text" maxLength={REASON_MAX_LENGTH} value={singleBlockForm.reason} onChange={(e) => setSingleBlockForm((v) => ({ ...v, reason: sanitizeTextInput(e.target.value) }))} placeholder="Причина" />
+                    <FieldControl label="Дата блокировки">
+                      <DatePickerField value={singleBlockForm.date} onChange={(value) => setSingleBlockForm((v) => ({ ...v, date: value }))} />
+                    </FieldControl>
+                    <FieldControl label="Тип экскурсии">
+                      <select value={singleBlockForm.tourTypeId} onChange={(e) => setSingleBlockForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
+                        <option value="">Глобально</option>
+                        {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                      </select>
+                    </FieldControl>
+                    <FieldControl label="Причина блокировки">
+                      <input type="text" maxLength={REASON_MAX_LENGTH} value={singleBlockForm.reason} onChange={(e) => setSingleBlockForm((v) => ({ ...v, reason: sanitizeTextInput(e.target.value) }))} placeholder="Причина" />
+                    </FieldControl>
                     <button className="btn btn-primary" type="button" onClick={createSingleBlock}>Заблокировать</button>
                     <button className="btn" type="button" onClick={unblockSingleDay}>Разблокировать</button>
                   </div>
@@ -826,7 +856,9 @@ export default function DayManagementPage() {
                   <h4>Удаление дня</h4>
                   <p className="admin-sub">Удаляет все экскурсии за дату. Активные заявки будут отменены.</p>
                   <div className="filters-row">
-                    <DatePickerField value={deleteDayForm.date} onChange={(value) => setDeleteDayForm((v) => ({ ...v, date: value }))} />
+                    <FieldControl label="Дата удаления">
+                      <DatePickerField value={deleteDayForm.date} onChange={(value) => setDeleteDayForm((v) => ({ ...v, date: value }))} />
+                    </FieldControl>
                     <label className="inline-check">
                       <input type="checkbox" checked={deleteDayForm.removeBlocks} onChange={(e) => setDeleteDayForm((v) => ({ ...v, removeBlocks: e.target.checked }))} />
                       Удалять блокировки
@@ -843,15 +875,27 @@ export default function DayManagementPage() {
                   <h4>Массовое создание экскурсий</h4>
                   <p className="admin-sub">Создает экскурсии в выбранном диапазоне по дням недели и списку времени.</p>
                   <div className="filters-row">
-                    <DatePickerField value={rangeActionForm.dateFrom} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateFrom: value }))} />
-                    <DatePickerField value={rangeActionForm.dateTo} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateTo: value }))} />
-                    <select value={rangeActionForm.tourTypeId} onChange={(e) => setRangeActionForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
-                      <option value="">Тип экскурсии</option>
-                      {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
-                    <input type="text" inputMode="text" value={rangeActionForm.times} onChange={(e) => setRangeActionForm((v) => ({ ...v, times: sanitizeTimeInput(e.target.value) }))} placeholder="10:00,12:00,14:00" />
-                    <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={rangeActionForm.capacity} onChange={(e) => setRangeActionForm((v) => ({ ...v, capacity: sanitizeIntegerInput(e.target.value, CAPACITY_LIMITS) }))} placeholder="Мест" />
-                    <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={rangeActionForm.priceBase} onChange={(e) => setRangeActionForm((v) => ({ ...v, priceBase: sanitizeIntegerInput(e.target.value, PRICE_LIMITS) }))} placeholder="Цена" />
+                    <FieldControl label="Дата начала">
+                      <DatePickerField value={rangeActionForm.dateFrom} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateFrom: value }))} />
+                    </FieldControl>
+                    <FieldControl label="Дата конца">
+                      <DatePickerField value={rangeActionForm.dateTo} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateTo: value }))} />
+                    </FieldControl>
+                    <FieldControl label="Тип экскурсии">
+                      <select value={rangeActionForm.tourTypeId} onChange={(e) => setRangeActionForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
+                        <option value="">Тип экскурсии</option>
+                        {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                      </select>
+                    </FieldControl>
+                    <FieldControl label="Время старта через запятую">
+                      <input type="text" inputMode="text" value={rangeActionForm.times} onChange={(e) => setRangeActionForm((v) => ({ ...v, times: sanitizeTimeInput(e.target.value) }))} placeholder="10:00,12:00,14:00" />
+                    </FieldControl>
+                    <FieldControl label="Количество мест">
+                      <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={rangeActionForm.capacity} onChange={(e) => setRangeActionForm((v) => ({ ...v, capacity: sanitizeIntegerInput(e.target.value, CAPACITY_LIMITS) }))} placeholder="Мест" />
+                    </FieldControl>
+                    <FieldControl label="Базовая цена">
+                      <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={rangeActionForm.priceBase} onChange={(e) => setRangeActionForm((v) => ({ ...v, priceBase: sanitizeIntegerInput(e.target.value, PRICE_LIMITS) }))} placeholder="Цена" />
+                    </FieldControl>
                     <label className="inline-check">
                       <input type="checkbox" checked={rangeActionForm.skipExisting} onChange={(e) => setRangeActionForm((v) => ({ ...v, skipExisting: e.target.checked }))} />
                       Пропускать существующие
@@ -883,13 +927,21 @@ export default function DayManagementPage() {
                   <h4>Массовое блокирование</h4>
                   <p className="admin-sub">Заблокируйте или разблокируйте выбранный диапазон. Данные экскурсий и заявок при этом не удаляются.</p>
                   <div className="filters-row">
-                    <DatePickerField value={rangeActionForm.dateFrom} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateFrom: value }))} />
-                    <DatePickerField value={rangeActionForm.dateTo} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateTo: value }))} />
-                    <select value={rangeActionForm.blockTourTypeId} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockTourTypeId: e.target.value }))}>
-                      <option value="">Глобально</option>
-                      {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
-                    <input type="text" maxLength={REASON_MAX_LENGTH} value={rangeActionForm.blockReason} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockReason: sanitizeTextInput(e.target.value) }))} placeholder="Причина блокировки" />
+                    <FieldControl label="Дата начала">
+                      <DatePickerField value={rangeActionForm.dateFrom} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateFrom: value }))} />
+                    </FieldControl>
+                    <FieldControl label="Дата конца">
+                      <DatePickerField value={rangeActionForm.dateTo} onChange={(value) => setRangeActionForm((v) => ({ ...v, dateTo: value }))} />
+                    </FieldControl>
+                    <FieldControl label="Тип экскурсии">
+                      <select value={rangeActionForm.blockTourTypeId} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockTourTypeId: e.target.value }))}>
+                        <option value="">Глобально</option>
+                        {tourTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                      </select>
+                    </FieldControl>
+                    <FieldControl label="Причина блокировки">
+                      <input type="text" maxLength={REASON_MAX_LENGTH} value={rangeActionForm.blockReason} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockReason: sanitizeTextInput(e.target.value) }))} placeholder="Причина блокировки" />
+                    </FieldControl>
                     <button
                       className="btn btn-primary"
                       type="button"
@@ -958,9 +1010,17 @@ export default function DayManagementPage() {
                           <td>{slot.startTime}</td>
                           <td>{slot.tourType.name}</td>
                           <td>{slot.bookedCount}</td>
-                          <td><input type="number" min="1" max="10000" inputMode="numeric" step="1" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} /></td>
+                          <td>
+                            <FieldControl label="Вместимость">
+                              <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} />
+                            </FieldControl>
+                          </td>
                           <td>{Math.max(capacity - Number(slot.bookedCount || 0), 0)}</td>
-                          <td><input type="number" min="0" max="100000" inputMode="numeric" step="1" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} /></td>
+                          <td>
+                            <FieldControl label="Цена">
+                              <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} />
+                            </FieldControl>
+                          </td>
                           <td className="actions">
                             <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
                             <RowActionsMenu
@@ -1056,8 +1116,12 @@ export default function DayManagementPage() {
                           <div key={slot.id} className="range-slot-card">
                             <p>{slot.startTime} · {slot.tourType.name}</p>
                             <div className="filters-row">
-                              <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} />
-                              <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} />
+                              <FieldControl label="Вместимость">
+                                <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} />
+                              </FieldControl>
+                              <FieldControl label="Цена">
+                                <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} />
+                              </FieldControl>
                             </div>
                             <div className="filters-row">
                               <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
