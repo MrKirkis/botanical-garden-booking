@@ -1,27 +1,31 @@
 import { BadRequestException, ConflictException, Controller, NotFoundException, Post, Body } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import { IsEmail, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator'
 import { dateKeyLocal, dayRangeLocal } from '../common/date-utils'
+import { FULL_NAME_PATTERN, PHONE_PATTERN, normalizePhone, sanitizeFullName } from '../common/input-validation'
 
 class CreateBookingDto {
   @IsString()
   @MinLength(1)
   scheduleId!: string
 
+  @Transform(({ value }) => sanitizeFullName(value))
   @IsString()
   @MinLength(1)
   @MaxLength(120)
+  @Matches(FULL_NAME_PATTERN)
   fullName!: string
 
   @IsOptional()
   @IsEmail()
   email?: string
 
+  @Transform(({ value }) => normalizePhone(value))
   @IsString()
-  @MinLength(7)
-  @MaxLength(20)
-  @Matches(/^[+\d][\d\s\-()]{6,19}$/)
+  @MinLength(12)
+  @MaxLength(12)
+  @Matches(PHONE_PATTERN)
   phone!: string
 
   @IsOptional()
@@ -62,14 +66,23 @@ export class BookingsController {
   @Post()
   async createBooking(@Body() body: CreateBookingDto) {
     const scheduleId = String(body?.scheduleId ?? '').trim()
-    const fullName = String(body?.fullName ?? '').trim()
+    const fullName = sanitizeFullName(body?.fullName)
     const email = body?.email ? String(body.email).trim() : null
-    const phone = String(body?.phone ?? '').trim()
+    const phone = normalizePhone(body?.phone)
     const participants = Number(body?.participants ?? 1)
     const concessionType = (body?.concessionType ?? 'NONE') as 'NONE' | 'STUDENT' | 'SENIOR'
     const visitType = (body?.visitType ?? 'STANDARD') as 'STANDARD' | 'PRIVATE'
 
-    if (!scheduleId || !fullName || !phone || !Number.isInteger(participants) || participants < 1 || participants > 500) {
+    if (
+      !scheduleId
+      || !fullName
+      || !FULL_NAME_PATTERN.test(fullName)
+      || !phone
+      || !PHONE_PATTERN.test(phone)
+      || !Number.isInteger(participants)
+      || participants < 1
+      || participants > 500
+    ) {
       throw new BadRequestException('Invalid payload')
     }
 

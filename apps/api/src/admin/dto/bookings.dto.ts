@@ -1,18 +1,22 @@
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator'
+import { FULL_NAME_PATTERN, PHONE_PATTERN, normalizePhone, sanitizeFullName } from '../../common/input-validation'
 
 export class UpdateBookingDto {
+  @Transform(({ value }) => sanitizeFullName(value))
   @IsOptional()
   @IsString()
   @MinLength(1)
   @MaxLength(120)
+  @Matches(FULL_NAME_PATTERN)
   fullName?: string
 
+  @Transform(({ value }) => normalizePhone(value))
   @IsOptional()
   @IsString()
-  @MinLength(7)
-  @MaxLength(20)
-  @Matches(/^[+\d][\d\s\-()]{6,19}$/)
+  @MinLength(12)
+  @MaxLength(12)
+  @Matches(PHONE_PATTERN)
   phone?: string
 
   @IsOptional()

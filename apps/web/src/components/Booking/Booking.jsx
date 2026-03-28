@@ -37,7 +37,38 @@ const getDaysInMonth = (date) => {
   return days
 }
 
-const normalizePhone = (value) => value.replace(/[^\d+]/g, '')
+const FULL_NAME_PATTERN = /^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё\s'-]{0,118}[A-Za-zА-Яа-яЁё]$/
+const PHONE_PATTERN = /^\+7\d{10}$/
+
+const sanitizeName = (value) => value
+  .replace(/[^A-Za-zА-Яа-яЁё\s'-]/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trimStart()
+
+const extractRussianPhoneDigits = (value) => {
+  const digits = String(value || '').replace(/\D/g, '')
+  if (!digits) return ''
+
+  if (digits[0] === '7' || digits[0] === '8') return digits.slice(1, 11)
+
+  return digits.slice(0, 10)
+}
+
+const normalizePhone = (value) => {
+  const digits = extractRussianPhoneDigits(value)
+  if (!digits) return ''
+  return `+7${digits}`
+}
+
+const formatPhoneInput = (value) => {
+  const digits = extractRussianPhoneDigits(value)
+
+  if (!digits) return '+7'
+  if (digits.length <= 3) return `+7 (${digits}`
+  if (digits.length <= 6) return `+7 (${digits.slice(0, 3)}) ${digits.slice(3)}`
+  if (digits.length <= 8) return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
+  return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 8)}-${digits.slice(8, 10)}`
+}
 
 const parseEventDateTime = (dateValue, timeValue) => {
   let year
@@ -245,11 +276,39 @@ const Booking = () => {
     clearBookingCookie()
   }
 
+  const handleNameChange = (event) => {
+    setName(sanitizeName(event.target.value).slice(0, 120))
+  }
+
+  const handlePhoneChange = (event) => {
+    setPhone(formatPhoneInput(event.target.value))
+  }
+
+  const handlePhoneFocus = () => {
+    setPhone((current) => current || '+7')
+  }
+
+  const handlePhoneBlur = () => {
+    if (!extractRussianPhoneDigits(phone)) setPhone('')
+  }
+
   const handleSubmit = async (event) => {
     event.preventDefault()
+    const sanitizedName = sanitizeName(name).trim()
+    const normalizedPhone = normalizePhone(phone)
 
     if (!selectedSlotId) {
       setError('Выберите доступное время')
+      return
+    }
+
+    if (!FULL_NAME_PATTERN.test(sanitizedName)) {
+      setError('Введите корректное имя')
+      return
+    }
+
+    if (!PHONE_PATTERN.test(normalizedPhone)) {
+      setError('Введите корректный телефон')
       return
     }
 
@@ -259,8 +318,8 @@ const Booking = () => {
     try {
       const response = await api.createBooking({
         scheduleId: String(selectedSlotId),
-        fullName: name.trim(),
-        phone: normalizePhone(phone),
+        fullName: sanitizedName,
+        phone: normalizedPhone,
         participants: 1,
         concessionType: 'NONE',
         visitType: 'STANDARD',
@@ -423,7 +482,9 @@ const Booking = () => {
                         type="text"
                         placeholder="Иван Иванов"
                         value={name}
-                        onChange={(event) => setName(event.target.value)}
+                        onChange={handleNameChange}
+                        maxLength={120}
+                        autoComplete="name"
                         required
                       />
                     </div>
@@ -433,9 +494,14 @@ const Booking = () => {
                       <input
                         id="phone"
                         type="tel"
-                        placeholder="+7 900 000-00-00"
+                        placeholder="+7 (900) 000-00-00"
                         value={phone}
-                        onChange={(event) => setPhone(event.target.value)}
+                        onChange={handlePhoneChange}
+                        onFocus={handlePhoneFocus}
+                        onBlur={handlePhoneBlur}
+                        inputMode="tel"
+                        autoComplete="tel"
+                        maxLength={18}
                         required
                       />
                     </div>
