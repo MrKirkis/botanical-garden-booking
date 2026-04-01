@@ -38,9 +38,9 @@ const Hero = () => {
         <Button
           variant="cta"
           size="large"
-          onClick={() => handleNavClick('tours')}
+          onClick={() => handleNavClick('booking')}
         >
-          Поехали!
+          Записаться!
         </Button>
       </div>
     </section>

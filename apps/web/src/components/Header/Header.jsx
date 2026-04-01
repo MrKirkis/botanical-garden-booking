@@ -40,14 +40,14 @@ const Header = () => {
                 Главная
               </button>
             </li>
-            <li>
+            {/* <li>
               <button 
                 className={`nav-link ${activeSection === 'tours' ? 'active' : ''}`}
                 onClick={() => handleNavClick('tours')}
               >
                 Экскурсии
               </button>
-            </li>
+            </li> */}
             <li>
               <button 
                 className={`nav-link ${activeSection === 'booking' ? 'active' : ''}`}

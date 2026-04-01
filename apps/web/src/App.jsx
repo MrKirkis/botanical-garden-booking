@@ -1,4 +1,4 @@
-﻿import { Header, Hero, Tours, Gallery, About, Contacts, Booking } from './components'
+﻿import { Header, Hero, Gallery, About, Contacts, Booking } from './components'
 import './styles/global.css'
 
 function App() {
@@ -6,8 +6,8 @@ function App() {
     <div className="App">
       <Header />
       <Hero />
+      {/* <Tours /> */}
       <Booking />
-      <Tours />
       <Gallery />
       <About />
       <Contacts />
