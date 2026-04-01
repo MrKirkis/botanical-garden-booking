@@ -5,15 +5,15 @@
   left: 0;
   right: 0;
   z-index: 1000;
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 252, 244, 0.92);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  border-bottom: 1px solid rgba(17, 99, 45, 0.14);
   transition: all 0.3s ease;
 }
 
 .header--scrolled {
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+  background: rgba(255, 252, 244, 0.98);
+  box-shadow: 0 10px 26px rgba(20, 60, 28, 0.12);
 }
 
 .header .container {
@@ -28,13 +28,13 @@
   align-items: center;
   gap: 12px;
   text-decoration: none;
-  color: #2D4A2D;
+  color: #11632d;
 }
 
 .logo-icon {
   width: 50px;
   height: 50px;
-  background: #2D4A2D;
+  background: linear-gradient(135deg, #1f8f43 0%, #11632d 100%);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -72,7 +72,7 @@
 .nav-toggle span {
   width: 25px;
   height: 3px;
-  background: #2D4A2D;
+  background: #11632d;
   margin: 3px 0;
   transition: 0.3s;
   border-radius: 2px;
@@ -88,7 +88,7 @@
 .nav-link {
   background: none;
   border: none;
-  color: #333;
+  color: #1e2d22;
   text-decoration: none;
   font-size: 16px;
   font-weight: 500;
@@ -100,33 +100,33 @@
 }
 
 .nav-link:hover {
-  background: rgba(45, 74, 45, 0.1);
-  color: #2D4A2D;
+  background: rgba(31, 143, 67, 0.12);
+  color: #11632d;
 }
 
 .nav-link.active {
-  color: #2D4A2D;
-  background: rgba(45, 74, 45, 0.1);
+  color: #11632d;
+  background: rgba(242, 190, 45, 0.24);
 }
 
 .nav-link--cta {
-  background: #2D4A2D;
-  color: white !important;
+  background: linear-gradient(135deg, #ffd457 0%, #f2be2d 100%);
+  color: #19311b !important;
 }
 
 .nav-link--primary {
-  background: #2D4A2D;
+  background: linear-gradient(135deg, #1f8f43 0%, #11632d 100%);
   color: #fff !important;
   font-weight: 600;
 }
 .nav-link--primary:hover {
-  background: #1e3321;
+  background: linear-gradient(135deg, #26a74f 0%, #127134 100%);
   color: #fff;
   transform: translateY(-2px);
 }
 
 .nav-link--cta:hover {
-  background: #1e3321;
+  background: linear-gradient(135deg, #ffd95f 0%, #f5c742 100%);
   transform: translateY(-2px);
 }
 
@@ -141,10 +141,10 @@
     top: 100%;
     left: 0;
     right: 0;
-    background: white;
+    background: rgba(255, 252, 244, 0.98);
     flex-direction: column;
     padding: 1rem;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 18px 32px rgba(20, 60, 28, 0.14);
     transform: translateY(-100%);
     opacity: 0;
     visibility: hidden;

@@ -1,3 +1,16 @@
+:root {
+  --bg-page: #f5f8ea;
+  --text-main: #142015;
+  --text-soft: #415046;
+  --brand: #1f8f43;
+  --brand-strong: #11632d;
+  --brand-accent: #f2be2d;
+  --surface: #ffffff;
+  --surface-tint: #f8fbf1;
+  --border-soft: rgba(17, 99, 45, 0.16);
+  --shadow-soft: 0 18px 40px rgba(20, 60, 28, 0.14);
+}
+
 /* Global styles */
 * {
   margin: 0;
@@ -12,8 +25,11 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.6;
-  color: #333;
-  background-color: #ffffff;
+  color: var(--text-main);
+  background:
+    radial-gradient(circle at top, rgba(242, 190, 45, 0.24), transparent 28%),
+    radial-gradient(circle at 85% 10%, rgba(31, 143, 67, 0.16), transparent 22%),
+    var(--bg-page);
 }
 
 html {
@@ -22,7 +38,7 @@ html {
 
 /* Focus styles for accessibility */
 *:focus {
-  outline: 2px solid #2D4A2D;
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
@@ -57,9 +73,11 @@ img {
 .section-title {
   font-size: clamp(2rem, 4vw, 3rem);
   font-weight: 700;
-  color: #2D4A2D;
+  color: var(--brand-strong);
   margin-bottom: 3rem;
   text-align: left;
+  letter-spacing: -0.03em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .section-title--light {
