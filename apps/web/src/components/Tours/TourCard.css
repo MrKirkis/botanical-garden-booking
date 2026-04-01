@@ -57,8 +57,26 @@
 }
 
 @media (max-width: 480px) {
+  .tour-image {
+    height: 180px;
+  }
+
   .tour-content {
     padding: 1.5rem;
+  }
+
+  .tour-title {
+    font-size: 1.25rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .tour-description {
+    font-size: 0.95rem;
+  }
+
+  .tour-info {
+    font-size: 13px;
+    margin-bottom: 1rem;
   }
 }
 

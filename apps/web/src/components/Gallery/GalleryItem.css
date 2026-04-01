@@ -83,3 +83,26 @@
     transform: translateY(0);
   }
 }
+
+@media (max-width: 480px) {
+  .gallery-item {
+    transform: none !important;
+  }
+
+  .gallery-item:hover,
+  .gallery-item:focus {
+    transform: translateY(-4px) !important;
+  }
+
+  .gallery-caption {
+    padding: 0.9rem;
+  }
+
+  .gallery-caption strong {
+    font-size: 0.95rem;
+  }
+
+  .gallery-caption span {
+    font-size: 0.82rem;
+  }
+}

@@ -4,6 +4,7 @@
   color: white;
   padding: 5rem 0 2rem;
   position: relative;
+  overflow: hidden;
 }
 
 .section-title {
@@ -22,6 +23,7 @@
   grid-template-columns: minmax(280px, 0.9fr) minmax(420px, 1.35fr);
   gap: 4rem;
   margin-bottom: 3rem;
+  align-items: start;
 }
 
 .contacts-map {
@@ -29,6 +31,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  min-width: 0;
 }
 
 .contacts-map-frame {
@@ -42,23 +45,9 @@
   box-shadow: 0 24px 48px rgba(0, 0, 0, 0.24);
 }
 
-.contacts-map-link {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.7rem 1rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  font-size: 0.95rem;
-  font-weight: 600;
-  transition: background 0.2s ease, transform 0.2s ease;
-}
-
-.contacts-map-link:hover {
-  background: rgba(255, 255, 255, 0.24);
-  transform: translateY(-1px);
+.contacts-map-frame > * {
+  width: 100% !important;
+  max-width: 100% !important;
 }
 
 .copyright {
@@ -68,7 +57,6 @@
   margin-bottom: 0.5rem;
 }
 
-/* Стили для пометки об учебном проекте */
 .study-notice {
   text-align: left;
   color: rgba(255, 255, 255, 0.4);
@@ -84,33 +72,89 @@
   letter-spacing: 0.3px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
+  .contacts {
+    padding: 4rem 0 2rem;
+  }
+
   .contacts-content {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(240px, 0.95fr) minmax(320px, 1.15fr);
     gap: 2rem;
   }
 
   .contacts-map {
-    height: auto;
+    height: 380px;
   }
 
   .contacts-map-frame {
-    min-height: 320px;
+    min-height: 380px;
+    border-radius: 18px;
   }
-  
+}
+
+@media (max-width: 768px) {
+  .contacts {
+    padding: 3.5rem 0 1.5rem;
+  }
+
+  .section-title,
+  .section-title.section-title--light {
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+
+  .contacts-content {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+  }
+
+  .contacts-map {
+    height: auto;
+    gap: 0.75rem;
+  }
+
+  .contacts-map-frame {
+    min-height: 300px;
+    border-radius: 18px;
+  }
+
+  .copyright,
   .study-notice {
-    font-size: 11px;
     text-align: center;
   }
+
+  .copyright {
+    font-size: 13px;
+    margin-top: 0.5rem;
+  }
+
+  .study-notice {
+    font-size: 11px;
+  }
 }
 
-/* Анимация для легкого мерцания (опционально) */
-@keyframes subtle-pulse {
-  0%, 100% { opacity: 0.7; }
-  50% { opacity: 0.4; }
-}
+@media (max-width: 480px) {
+  .contacts {
+    padding: 3rem 0 1.25rem;
+  }
 
-.study-notice:hover {
-  opacity: 0.7;
-  transition: opacity 0.3s ease;
+  .contacts-content {
+    gap: 1.25rem;
+  }
+
+  .contacts-map-frame {
+    min-height: 240px;
+    border-radius: 16px;
+    box-shadow: 0 16px 28px rgba(0, 0, 0, 0.2);
+  }
+
+  .copyright {
+    font-size: 12px;
+  }
+
+  .study-notice {
+    font-size: 10px;
+    line-height: 1.5;
+  }
 }

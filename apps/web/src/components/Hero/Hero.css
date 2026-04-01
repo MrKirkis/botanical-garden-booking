@@ -1,7 +1,7 @@
 /* Hero Section */
 .hero {
   position: relative;
-  height: 100vh;
+  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -68,13 +68,37 @@
 }
 
 @media (max-width: 768px) {
+  .hero {
+    min-height: 92svh;
+    padding-top: 84px;
+    padding-bottom: 32px;
+    align-items: flex-end;
+  }
+
+  .hero-content {
+    max-width: 620px;
+    padding: 0 18px;
+  }
+
   .hero-title {
     font-size: 2.5rem;
+    margin-bottom: 1.5rem;
   }
 }
 
 @media (max-width: 480px) {
+  .hero {
+    min-height: 88svh;
+    padding-top: 78px;
+    padding-bottom: 24px;
+  }
+
+  .hero-content {
+    padding: 0 14px;
+  }
+
   .hero-title {
-    font-size: 2rem;
+    font-size: 1.95rem;
+    line-height: 1.15;
   }
 }

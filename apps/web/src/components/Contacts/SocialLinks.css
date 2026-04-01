@@ -2,6 +2,7 @@
   display: flex;
   gap: 1rem;
   margin-top: 2rem;
+  flex-wrap: wrap;
 }
 
 .social-link {
@@ -28,4 +29,22 @@
 .social-link:focus {
   outline: 2px solid #F5F5DC;
   outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .social-links {
+    justify-content: center;
+    margin-top: 1.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .social-links {
+    gap: 0.75rem;
+  }
+
+  .social-link {
+    width: 38px;
+    height: 38px;
+  }
 }

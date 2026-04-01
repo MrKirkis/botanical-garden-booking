@@ -41,13 +41,42 @@
 }
 
 @media (max-width: 768px) {
+  .about {
+    padding: 4rem 0;
+  }
+
   .about-content {
     grid-template-columns: 1fr;
     gap: 2rem;
   }
 
+  .about-text p {
+    font-size: 0.98rem;
+  }
+
   .about-image {
-    height: 250px;
+    height: 280px;
+  }
+}
+
+@media (max-width: 480px) {
+  .about {
+    padding: 3.25rem 0;
+  }
+
+  .about-content {
+    gap: 1.5rem;
+  }
+
+  .about-text p {
+    font-size: 0.94rem;
+    line-height: 1.65;
+    margin-bottom: 1rem;
+  }
+
+  .about-image {
+    height: 220px;
+    border-radius: 16px;
   }
 }
 
