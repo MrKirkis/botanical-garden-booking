@@ -6,8 +6,8 @@ function App() {
     <div className="App">
       <Header />
       <Hero />
-      <Tours />
       <Booking />
+      <Tours />
       <Gallery />
       <About />
       <Contacts />

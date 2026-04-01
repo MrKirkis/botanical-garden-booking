@@ -9,8 +9,8 @@ const GalleryItem = ({ image, index, onClick }) => {
   }
 
   return (
-    <div 
-      className="gallery-item" 
+    <div
+      className="gallery-item"
       style={{ transform: `rotate(${(index % 3) * 5 - 5}deg)` }}
       onClick={() => onClick(image)}
       onKeyDown={handleKeyDown}
@@ -19,7 +19,11 @@ const GalleryItem = ({ image, index, onClick }) => {
       aria-label={`Открыть ${image.title}`}
     >
       <div className="gallery-image">
-        <span>{image.emoji}</span>
+        <img src={image.src} alt={image.alt} loading="lazy" />
+        <div className="gallery-caption">
+          <strong>{image.title}</strong>
+          <span>{image.description}</span>
+        </div>
       </div>
     </div>
   )

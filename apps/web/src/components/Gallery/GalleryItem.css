@@ -29,18 +29,47 @@
 .gallery-image {
   width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, #FFB6C1, #FFC0CB);
   border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 48px;
+  overflow: hidden;
+  position: relative;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
   transition: all 0.3s ease;
 }
 
+.gallery-image img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+.gallery-caption {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem;
+  color: #fff;
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.72) 100%);
+}
+
+.gallery-caption strong {
+  font-size: 1rem;
+}
+
+.gallery-caption span {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
 .gallery-image:hover {
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+}
+
+.gallery-image:hover img {
+  transform: scale(1.05);
 }
 
 @keyframes fadeInUp {

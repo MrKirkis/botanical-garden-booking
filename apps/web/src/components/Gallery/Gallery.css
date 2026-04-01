@@ -16,7 +16,7 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 2rem;
-  max-width: 600px;
+  max-width: 980px;
   margin: 0 auto;
 }
 
