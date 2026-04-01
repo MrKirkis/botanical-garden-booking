@@ -53,15 +53,15 @@ export const galleryImages = [
   {
     id: 'gallery-5',
     src: '/images/gallery/gallery-5.jpg',
-    alt: 'Ландшафт ботанического сада',
-    title: 'Ландшафт',
-    description: 'Открытая экспозиция и природные зоны'
+    alt: 'Азалии',
+    title: 'Азалии',
+    description: 'Азалии (лат. Azalea) на пике цветения'
   },
   {
     id: 'gallery-6',
     src: '/images/gallery/gallery-6.jpg',
-    alt: 'Посетители на экскурсионном маршруте',
-    title: 'Экскурсии',
-    description: 'Пространство для посетителей и групп'
+    alt: 'Подснежники',
+    title: 'Подснежники',
+    description: 'Расцвели первые в этом году цветы'
   }
 ]
