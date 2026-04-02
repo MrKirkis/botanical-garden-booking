@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Controller, NotFoundException, Post, Body } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, NotFoundException, Param, Post } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { Transform, Type } from 'class-transformer'
 import { IsEmail, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator'
@@ -157,5 +157,37 @@ export class BookingsController {
         name: result.schedule.tourType.name,
       },
     }
+  }
+
+  @Delete(':id')
+  async cancelBooking(@Param('id') id: string) {
+    const bookingId = String(id ?? '').trim()
+    if (!bookingId) throw new BadRequestException('Invalid booking id')
+
+    const item = await this.prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.findUnique({
+        where: { id: bookingId },
+        include: { schedule: true },
+      })
+
+      if (!booking) throw new NotFoundException('Booking not found')
+
+      if (booking.status === 'CANCELED') return booking
+
+      if (booking.scheduleId) {
+        await tx.tourSchedule.update({
+          where: { id: booking.scheduleId },
+          data: { bookedCount: { decrement: booking.participants } },
+        })
+      }
+
+      return tx.booking.update({
+        where: { id: bookingId },
+        data: { status: 'CANCELED' },
+        include: { schedule: true },
+      })
+    })
+
+    return { item }
   }
 }

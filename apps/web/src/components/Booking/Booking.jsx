@@ -152,7 +152,9 @@ const Booking = () => {
   const [loadingDates, setLoadingDates] = useState(false)
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [canceling, setCanceling] = useState(false)
   const [error, setError] = useState('')
+  const [cancelError, setCancelError] = useState('')
   const [successBooking, setSuccessBooking] = useState(null)
 
   useEffect(() => {
@@ -337,8 +339,25 @@ const Booking = () => {
     if (isMobile) setMobileStep('contact')
   }
 
+  const resetBookingForm = () => {
+    setSelectedType(null)
+    setSelectedSlotId(null)
+    setDate('')
+    setCurrentMonth(new Date())
+    setMobileStep('tour')
+    setName('')
+    setPhone('')
+    setAgree(false)
+    setSlots([])
+    setAvailableDates([])
+    setError('')
+    setCancelError('')
+  }
+
   const resetBookingState = () => {
     setSuccessBooking(null)
+    setCanceling(false)
+    setCancelError('')
     clearBookingCookie()
   }
 
@@ -356,6 +375,27 @@ const Booking = () => {
 
   const handlePhoneBlur = () => {
     if (!extractRussianPhoneDigits(phone)) setPhone('')
+  }
+
+  const handleCancelBooking = async () => {
+    if (!successBooking?.bookingId) {
+      resetBookingState()
+      resetBookingForm()
+      return
+    }
+
+    setCanceling(true)
+    setCancelError('')
+
+    try {
+      await api.cancelBooking(successBooking.bookingId)
+      resetBookingState()
+      resetBookingForm()
+    } catch (cancelSubmitError) {
+      setCancelError(cancelSubmitError.message || 'Не удалось отменить запись')
+    } finally {
+      setCanceling(false)
+    }
   }
 
   const handleSubmit = async (event) => {
@@ -462,7 +502,6 @@ const Booking = () => {
           className={`booking-type-btn${selectedType === type.id ? ' active' : ''}`}
           onClick={() => handleTypeSelect(type.id)}
         >
-          <span className="booking-type-icon">🌿</span>
           <div className="booking-type-info">
             <span className="booking-type-label">{type.name}</span>
             <span className="booking-type-desc">{type.description}</span>
@@ -514,7 +553,7 @@ const Booking = () => {
             <button
               key={day ? day.getTime() : `empty-${index}`}
               type="button"
-              className={`calendar-day ${!day ? 'empty' : ''} ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
+              className={`calendar-day ${!day ? 'empty' : ''} ${isAllowed && !isSelected && !isDisabled ? 'available' : ''} ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
               onClick={() => day && !isDisabled && handleDateChange(day)}
               disabled={!day || isDisabled}
             >
@@ -543,9 +582,9 @@ const Booking = () => {
           </div>
           <div className="booking-group-meta">
             <span className="booking-group-spots">
-              {slot.spots === 0 ? 'Нет мест' : `${slot.spots}/${slot.maxSpots}`}
+              {slot.spots === 0 ? 'Нет мест' : `Свободно мест: ${slot.spots}`}
             </span>
-            <span className="booking-group-price">от {Number(slot.priceBase).toLocaleString('ru-RU')} ₽</span>
+            <span className="booking-group-price">Цена: {Number(slot.priceBase).toLocaleString('ru-RU')} ₽</span>
           </div>
         </button>
       ))}
@@ -755,7 +794,14 @@ const Booking = () => {
   )
 
   if (successBooking) {
-    return <BookingSuccessPage booking={successBooking} onReset={resetBookingState} />
+    return (
+      <BookingSuccessPage
+        booking={successBooking}
+        onReset={handleCancelBooking}
+        canceling={canceling}
+        cancelError={cancelError}
+      />
+    )
   }
 
   return (

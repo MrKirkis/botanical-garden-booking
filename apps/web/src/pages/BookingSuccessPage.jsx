@@ -8,7 +8,7 @@ function formatDate(value) {
   return date.toLocaleDateString('ru-RU')
 }
 
-export default function BookingSuccessPage({ booking, onReset }) {
+export default function BookingSuccessPage({ booking, onReset, canceling = false, cancelError = '' }) {
   if (!booking) return null
 
   const tourDate = formatDate(booking.date)
@@ -24,17 +24,26 @@ export default function BookingSuccessPage({ booking, onReset }) {
             Успешно записаны, вашу запись рассмотрят работники ботсада.
           </p>
 
+          <div className="booking-success-visit">
+            <span className="booking-success-visit-label">Дата посещения</span>
+            <strong className="booking-success-visit-date">{tourDate}</strong>
+            <span className="booking-success-visit-time">Время: {tourTime}</span>
+            <span className="booking-success-visit-address">Ул. Генкеля, 7б</span>
+          </div>
+
           <p className="booking-success-text">
-            Приходите к {tourTime} {tourDate} на Ул. Генкеля,7б. Запуск на экскурсию осуществляется за 5 минут до начала.
+            Приходите за 5 минут до начала экскурсии.
           </p>
 
           <p className="booking-success-text">
-            Оплатить экскурсию до установки специального программного обеспечения на кассовый аппарат возможно перед началом экскурсии исключительно безналичным способом через мобильное приложение «Сбера» в вкладке «Услуги Ботанического сада». Реквизиты для оплаты экскурсионных услуг размещены на сайте ПГНИУ в разделе «Реквизиты».
+            Оплатить экскурсию до установки специального программного обеспечения на кассовый аппарат возможно перед началом экскурсии <span className="booking-success-accent">исключительно</span> безналичным способом через мобильное приложение «Сбера» в вкладке «Услуги Ботанического сада». Реквизиты для оплаты экскурсионных услуг размещены на сайте ПГНИУ в разделе «Реквизиты».
           </p>
+
+          {cancelError && <p className="booking-error">{cancelError}</p>}
 
           {onReset && (
-            <button type="button" className="booking-success-reset" onClick={onReset}>
-              Оформить еще одну запись
+            <button type="button" className="booking-success-reset" onClick={onReset} disabled={canceling}>
+              {canceling ? 'Отмена...' : 'Отменить запись'}
             </button>
           )}
         </Card>

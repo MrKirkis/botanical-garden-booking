@@ -42,4 +42,9 @@ export const api = {
       body: JSON.stringify(payload),
     })
   },
+  cancelBooking(bookingId) {
+    return request(`/bookings/${bookingId}`, {
+      method: 'DELETE',
+    })
+  },
 }

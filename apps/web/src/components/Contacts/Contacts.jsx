@@ -1,33 +1,12 @@
-import { useEffect, useRef } from 'react'
 import Container from '../shared/Container'
 import SocialLinks from './SocialLinks'
 import ContactInfo from './ContactInfo'
 import './Contacts.css'
 
 const YANDEX_MAP_LINK = 'https://yandex.ru/maps/?um=constructor%3A0fd0d57fbfd1a9aa08117a82f77abc37c95f96a9f02e7cee3d19d26cd05324a0&source=constructorLink'
-const YANDEX_MAP_SCRIPT_SRC = 'https://api-maps.yandex.ru/services/constructor/1.0/js/?um=constructor%3A0fd0d57fbfd1a9aa08117a82f77abc37c95f96a9f02e7cee3d19d26cd05324a0&width=100%25&height=100%25&lang=ru_RU&scroll=true'
+const YANDEX_MAP_EMBED_SRC = 'https://yandex.ru/map-widget/v1/?um=constructor%3A0fd0d57fbfd1a9aa08117a82f77abc37c95f96a9f02e7cee3d19d26cd05324a0&source=constructorLink'
 
 const Contacts = () => {
-  const mapRef = useRef(null)
-
-  useEffect(() => {
-    const host = mapRef.current
-    if (!host) return undefined
-
-    host.innerHTML = ''
-
-    const script = document.createElement('script')
-    script.type = 'text/javascript'
-    script.charset = 'utf-8'
-    script.async = true
-    script.src = YANDEX_MAP_SCRIPT_SRC
-    host.appendChild(script)
-
-    return () => {
-      host.innerHTML = ''
-    }
-  }, [])
-
   return (
     <section id="contacts" className="contacts">
       <Container>
@@ -35,10 +14,13 @@ const Contacts = () => {
         <div className="contacts-content">
           <ContactInfo />
           <div className="contacts-map">
-            <div
-              ref={mapRef}
+            <iframe
+              src={YANDEX_MAP_EMBED_SRC}
               className="contacts-map-frame"
-              aria-label="Яндекс Карта ботанического сада"
+              title="Яндекс Карта ботанического сада"
+              loading="lazy"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
             />
           </div>
         </div>
