@@ -303,7 +303,16 @@ const Booking = () => {
   )
 
   const availableDatesSet = useMemo(() => new Set(availableDates), [availableDates])
-  const mobileStepIndex = MOBILE_STEPS.indexOf(mobileStep)
+  const completedMobileSteps = {
+    tour: Boolean(selectedType),
+    date: Boolean(date),
+    time: Boolean(selectedSlotId),
+    contact: Boolean(
+      FULL_NAME_PATTERN.test(sanitizeName(name).trim())
+      && PHONE_PATTERN.test(normalizePhone(phone))
+      && agree,
+    ),
+  }
 
   const handleTypeSelect = (typeId) => {
     setSelectedType(typeId)
@@ -409,18 +418,24 @@ const Booking = () => {
     if (mobileStep === 'time' && selectedSlotId) setMobileStep('contact')
   }
 
-  const getMobileStepTitle = () => {
-    if (mobileStep === 'tour') return 'Выберите экскурсию'
-    if (mobileStep === 'date') return 'Выберите дату'
-    if (mobileStep === 'time') return 'Выберите время'
-    return 'Введите контакты'
+  const goToPreviousMobileStep = () => {
+    if (mobileStep === 'date') setMobileStep('tour')
+    if (mobileStep === 'time') setMobileStep('date')
+    if (mobileStep === 'contact') setMobileStep('time')
   }
 
-  const getMobileStepHint = () => {
-    if (mobileStep === 'tour') return selectedTourType ? `Сейчас выбрано: ${selectedTourType.name}` : 'Нажмите на карточку экскурсии'
-    if (mobileStep === 'date') return date ? `Дата: ${formatReadableDate(date)}` : 'Доступные даты отмечены в календаре'
-    if (mobileStep === 'time') return selectedSlot ? `Время: ${selectedSlot.time}` : 'Выберите удобный слот'
-    return 'Проверьте имя, телефон и согласие'
+  const canOpenMobileStep = (step) => {
+    if (step === 'tour') return true
+    if (step === 'date') return Boolean(selectedType)
+    if (step === 'time') return Boolean(selectedType && date)
+    return Boolean(selectedType && date && selectedSlotId)
+  }
+
+  const getMobileStepLabel = (step) => {
+    if (step === 'tour') return 'Экскурсия'
+    if (step === 'date') return 'Дата'
+    if (step === 'time') return 'Время'
+    return 'Контакты'
   }
 
   const getMobileActionLabel = () => {
@@ -602,17 +617,36 @@ const Booking = () => {
     </>
   )
 
-  const renderMobileSummary = (step, label, value) => {
+  const renderMobileSummary = (label, value) => {
     if (!value) return null
     return (
-      <div className="booking-mobile-summary" key={step}>
-        <div className="booking-mobile-summary-meta">
-          <span className="booking-mobile-summary-label">{label}</span>
-          <strong>{value}</strong>
+      <div className="booking-mobile-summary" key={label}>
+        <span className="booking-mobile-summary-label">{label}</span>
+        <strong className="booking-mobile-summary-value">{value}</strong>
+      </div>
+    )
+  }
+
+  const renderMobileStepContent = () => {
+    if (mobileStep === 'tour') {
+      return <div className="booking-mobile-step-body booking-mobile-step-body--animated">{renderTourList()}</div>
+    }
+
+    if (mobileStep === 'date') {
+      return (
+        <div className="booking-mobile-step-body booking-mobile-step-body--animated">
+          {renderCalendar(true)}
         </div>
-        <button type="button" className="booking-mobile-summary-btn" onClick={() => setMobileStep(step)}>
-          Изменить
-        </button>
+      )
+    }
+
+    if (mobileStep === 'time') {
+      return <div className="booking-mobile-step-body booking-mobile-step-body--animated">{renderSlots()}</div>
+    }
+
+    return (
+      <div className="booking-mobile-step-body booking-mobile-step-body--contact booking-mobile-step-body--animated">
+        {renderContactFields(true)}
       </div>
     )
   }
@@ -620,47 +654,55 @@ const Booking = () => {
   const renderMobileLayout = () => (
     <Card className="booking-card booking-card--mobile">
       <form className="booking-form booking-form--mobile" onSubmit={handleSubmit}>
-        <div className="booking-mobile-progress">
-          {MOBILE_STEPS.map((step, index) => (
-            <div
-              key={step}
-              className={`booking-mobile-progress-item ${index <= mobileStepIndex ? 'is-active' : ''} ${mobileStep === step ? 'is-current' : ''}`}
-            >
-              <span>{index + 1}</span>
-              <small>
-                {step === 'tour' && 'Экскурсия'}
-                {step === 'date' && 'Дата'}
-                {step === 'time' && 'Время'}
-                {step === 'contact' && 'Контакты'}
-              </small>
-            </div>
-          ))}
+        <div className="booking-mobile-progress booking-mobile-progress--accordion">
+          {MOBILE_STEPS.map((step, index) => {
+            const isOpen = mobileStep === step
+            const isClickable = canOpenMobileStep(step)
+            const isCompleted = completedMobileSteps[step] && !isOpen
+
+            return (
+              <button
+                type="button"
+                key={step}
+                className={`booking-mobile-progress-item booking-mobile-progress-trigger ${completedMobileSteps[step] || isOpen ? 'is-active' : ''} ${isCompleted ? 'is-complete' : ''} ${isOpen ? 'is-current' : ''} ${isClickable ? 'is-clickable' : 'is-locked'}`}
+                onClick={() => isClickable && setMobileStep(step)}
+                disabled={!isClickable}
+              >
+                <span>{index + 1}</span>
+                <small>{getMobileStepLabel(step)}</small>
+              </button>
+            )
+          })}
         </div>
 
-        <div className="booking-mobile-shell">
-          <div className="booking-mobile-step-card">
-            <div className="booking-mobile-step-head">
-              <p className="booking-mobile-step-index">Шаг {mobileStepIndex + 1} из {MOBILE_STEPS.length}</p>
-              <h3 className="booking-section-title booking-section-title--mobile">{getMobileStepTitle()}</h3>
-              <p className="booking-mobile-step-hint">{getMobileStepHint()}</p>
-            </div>
-
-            {renderMobileSummary('tour', 'Экскурсия', mobileStep !== 'tour' ? selectedTourType?.name : '')}
-            {renderMobileSummary('date', 'Дата', ['time', 'contact'].includes(mobileStep) ? formatReadableDate(date) : '')}
-            {renderMobileSummary('time', 'Время', mobileStep === 'contact' ? selectedSlot?.time : '')}
-
-            {mobileStep === 'tour' && <div className="booking-mobile-step-body">{renderTourList()}</div>}
-            {mobileStep === 'date' && (
-              <div className="booking-mobile-step-body">
-                {renderCalendar(true)}
-                <div className="booking-mobile-selection-note">
-                  {date ? `Выбрано: ${formatReadableDate(date)}` : 'Доступные даты подсвечены в календаре'}
-                </div>
+        <div className="booking-mobile-shell booking-mobile-shell--accordion">
+          <section key={mobileStep} className="booking-mobile-step-card booking-mobile-step-card--accordion is-open">
+            <div className="booking-mobile-step-panel booking-mobile-step-panel--standalone">
+              <div className="booking-mobile-step-head booking-mobile-step-head--accordion">
+                {mobileStep !== 'tour' && (
+                  <button
+                    type="button"
+                    className="booking-mobile-back"
+                    onClick={goToPreviousMobileStep}
+                  >
+                    <span>←</span>
+                    Назад
+                  </button>
+                )}
+                <h3 className="booking-section-title booking-section-title--mobile">{getMobileStepLabel(mobileStep)}</h3>
               </div>
-            )}
-            {mobileStep === 'time' && <div className="booking-mobile-step-body">{renderSlots()}</div>}
-            {mobileStep === 'contact' && <div className="booking-mobile-step-body booking-mobile-step-body--contact">{renderContactFields(true)}</div>}
-          </div>
+
+              {mobileStep !== 'tour' && (
+                <div className="booking-mobile-summary-list">
+                  {renderMobileSummary('Экскурсия', selectedTourType?.name)}
+                  {['time', 'contact'].includes(mobileStep) && renderMobileSummary('Дата', formatReadableDate(date))}
+                  {mobileStep === 'contact' && renderMobileSummary('Время', selectedSlot?.time)}
+                </div>
+              )}
+
+              {renderMobileStepContent()}
+            </div>
+          </section>
         </div>
 
         <div className="booking-mobile-actions">
