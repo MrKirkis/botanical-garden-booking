@@ -69,10 +69,10 @@
 
 @media (max-width: 768px) {
   .hero {
-    min-height: 92svh;
+    min-height: 100svh;
     padding-top: 84px;
-    padding-bottom: 32px;
-    align-items: flex-end;
+    padding-bottom: 24px;
+    align-items: center;
   }
 
   .hero-content {
@@ -88,9 +88,9 @@
 
 @media (max-width: 480px) {
   .hero {
-    min-height: 88svh;
+    min-height: 100svh;
     padding-top: 78px;
-    padding-bottom: 24px;
+    padding-bottom: 18px;
   }
 
   .hero-content {
