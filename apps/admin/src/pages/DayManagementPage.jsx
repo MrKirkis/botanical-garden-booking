@@ -57,16 +57,19 @@ const ACTION_OPTIONS_BY_MODE = {
       id: 'single-create',
       label: 'Создать экскурсию',
       description: 'Добавить новый слот на выбранный день с нужным временем, вместимостью и ценой.',
+      tone: 'create',
     },
     {
       id: 'single-block',
       label: 'Заблокировать день',
       description: 'Закрыть дату полностью или только для одного типа экскурсии, не удаляя данные.',
+      tone: 'block',
     },
     {
       id: 'single-delete',
       label: 'Удалить день',
       description: 'Полностью очистить день из расписания и отменить активные заявки.',
+      tone: 'delete',
     },
   ],
   range: [
@@ -74,16 +77,19 @@ const ACTION_OPTIONS_BY_MODE = {
       id: 'range-create',
       label: 'Массово создать экскурсии',
       description: 'Создать слоты в диапазоне по дням недели и нескольким временам старта.',
+      tone: 'create',
     },
     {
       id: 'range-block',
       label: 'Заблокировать диапазон',
       description: 'Массово заблокировать или разблокировать период без удаления экскурсий.',
+      tone: 'block',
     },
     {
       id: 'range-delete',
       label: 'Удалить диапазон',
       description: 'Удалить экскурсии за период и отменить активные заявки.',
+      tone: 'delete',
     },
   ],
 }
@@ -211,44 +217,6 @@ function FieldControl({ label, children }) {
       <span className="admin-sub">{label}</span>
       {children}
     </label>
-  )
-}
-
-function WorkflowStepCard({
-  stepNumber,
-  title,
-  summary,
-  helper,
-  isOpen,
-  isLocked,
-  onOpen,
-  lockMessage,
-  tourId,
-  children,
-}) {
-  return (
-    <section
-      className={`panel card-section day-flow-step${isOpen ? ' is-open' : ''}${isLocked ? ' is-locked' : ''}`.trim()}
-      data-tour-id={tourId}
-    >
-      <button
-        type="button"
-        className="day-flow-step-trigger"
-        onClick={onOpen}
-        disabled={isLocked}
-        aria-expanded={isOpen}
-      >
-        <span className="day-flow-step-index">Шаг {stepNumber}</span>
-        <span className="day-flow-step-copy">
-          <strong>{title}</strong>
-          {summary ? <span className="day-flow-step-summary">{summary}</span> : null}
-          {helper ? <span className="day-flow-step-helper">{helper}</span> : null}
-        </span>
-        <span className="day-flow-step-state">{isOpen ? 'Открыто' : 'Открыть'}</span>
-      </button>
-      {isOpen ? <div className="day-flow-step-content">{children}</div> : null}
-      {!isOpen && isLocked && lockMessage ? <p className="admin-sub day-flow-step-note">{lockMessage}</p> : null}
-    </section>
   )
 }
 
@@ -880,6 +848,72 @@ export default function DayManagementPage() {
       ? `Экскурсий: ${resultSummary.slotCount}, блокировок: ${resultSummary.blockCount}`
       : `Дней: ${selectedDates.length}, экскурсий: ${resultSummary.slotCount}, блокировок: ${resultSummary.blockCount}`
     : 'Результаты появятся после выбора периода'
+  const activeActionTone = activeActionOption?.tone || 'action'
+  const workflowSteps = useMemo(() => ([
+    {
+      id: 'period',
+      number: 1,
+      title: 'Выбрать период',
+      summary: selectedSummary,
+      helper: 'Сначала задайте режим календаря: один день или диапазон.',
+      isLocked: false,
+      isComplete: isSelectionReady,
+      tone: 'period',
+      tourId: 'day-calendar',
+    },
+    {
+      id: 'action',
+      number: 2,
+      title: selectionMode === 'single' ? 'Выбрать действие для дня' : 'Выбрать действие для диапазона',
+      summary: activeActionOption ? activeActionOption.label : 'Выберите одно логическое действие',
+      helper: selectionMode === 'single'
+        ? 'После выбора даты решите, что именно нужно сделать с днем.'
+        : 'После выбора диапазона определите один массовый сценарий работы.',
+      isLocked: !isSelectionReady,
+      isComplete: Boolean(activeActionOption),
+      tone: activeActionTone,
+      lockMessage: actionStepLockMessage,
+      tourId: 'day-actions',
+    },
+    {
+      id: 'form',
+      number: 3,
+      title: activeActionOption ? activeActionOption.label : 'Настроить выбранное действие',
+      summary: activeActionOption ? selectedSummary : 'Поля откроются после выбора действия',
+      helper: activeActionOption?.description || 'На этом шаге видны только поля для одного выбранного сценария.',
+      isLocked: !isSelectionReady || !activeActionOption,
+      isComplete: Boolean(activeActionOption),
+      tone: activeActionTone,
+      lockMessage: formStepLockMessage,
+      tourId: 'day-action-form',
+    },
+    {
+      id: 'results',
+      number: 4,
+      title: selectionMode === 'single' ? 'Проверить расписание дня' : 'Проверить расписание диапазона',
+      summary: resultsStepSummary,
+      helper: 'Здесь можно проверить результат, редактировать экскурсии и снять блокировки.',
+      isLocked: !hasSelected,
+      isComplete: hasSelected,
+      tone: 'results',
+      lockMessage: 'Результаты появятся после выбора периода.',
+      tourId: 'day-results',
+    },
+  ]), [
+    activeActionOption,
+    activeActionTone,
+    actionStepLockMessage,
+    formStepLockMessage,
+    hasSelected,
+    isSelectionReady,
+    resultsStepSummary,
+    selectedSummary,
+    selectionMode,
+  ])
+  const activeWorkflowStep = useMemo(
+    () => workflowSteps.find((step) => step.id === openWorkflowStep) || workflowSteps[0],
+    [openWorkflowStep, workflowSteps],
+  )
 
   const renderViewModeToolbar = () => (
     <div className="day-view-toolbar">
@@ -887,7 +921,7 @@ export default function DayManagementPage() {
         <strong>Режим работы вкладки</strong>
         <p className="admin-sub">
           {viewMode === 'guided'
-            ? 'Пошаговый режим открывает только следующий логический блок. Классический режим оставляет прежнюю раскладку.'
+            ? 'Пошаговый режим ведет по таймлайну сверху: выбор периода, действие, настройка и проверка результата.'
             : 'Классический режим показывает все формы на одном экране. В любой момент можно вернуться к пошаговому сценарию.'}
         </p>
       </div>
@@ -946,7 +980,7 @@ export default function DayManagementPage() {
   )
 
   const renderSingleCreateAction = () => (
-    <div className="day-actions-group">
+    <div className="day-actions-group day-actions-group--create">
       <h4>Создать экскурсию</h4>
       <p className="admin-sub">Добавьте новую экскурсию на выбранную дату с нужной вместимостью и ценой.</p>
       <div className="filters-row">
@@ -974,7 +1008,7 @@ export default function DayManagementPage() {
   )
 
   const renderSingleBlockAction = () => (
-    <div className="day-actions-group">
+    <div className="day-actions-group day-actions-group--block">
       <h4>Блокировка дня</h4>
       <p className="admin-sub">Блокировка закрывает возможность пользователям записаться на дату полностью или только для выбранного типа экскурсии.</p>
       <p className="admin-sub">Данные при этом не удаляются.</p>
@@ -991,14 +1025,14 @@ export default function DayManagementPage() {
         <FieldControl label="Причина блокировки">
           <input type="text" maxLength={REASON_MAX_LENGTH} value={singleBlockForm.reason} onChange={(e) => setSingleBlockForm((v) => ({ ...v, reason: sanitizeTextInput(e.target.value) }))} placeholder="Причина" />
         </FieldControl>
-        <button className="btn btn-primary" type="button" onClick={createSingleBlock}>Заблокировать</button>
-        <button className="btn" type="button" onClick={unblockSingleDay}>Разблокировать</button>
+        <button className="btn btn-warning" type="button" onClick={createSingleBlock}>Заблокировать</button>
+        <button className="btn btn-success" type="button" onClick={unblockSingleDay}>Разблокировать</button>
       </div>
     </div>
   )
 
   const renderSingleDeleteAction = () => (
-    <div className="day-actions-group">
+    <div className="day-actions-group day-actions-group--delete">
       <h4>Удаление дня</h4>
       <p className="admin-sub">Удаляет все экскурсии за дату. Активные заявки будут отменены.</p>
       <div className="filters-row">
@@ -1015,7 +1049,7 @@ export default function DayManagementPage() {
   )
 
   const renderRangeCreateAction = () => (
-    <div className="day-actions-group">
+    <div className="day-actions-group day-actions-group--create">
       <h4>Массовое создание экскурсий</h4>
       <p className="admin-sub">Создает экскурсии в выбранном диапазоне по дням недели и списку времени.</p>
       <div className="filters-row">
@@ -1071,7 +1105,7 @@ export default function DayManagementPage() {
   )
 
   const renderRangeBlockAction = () => (
-    <div className="day-actions-group">
+    <div className="day-actions-group day-actions-group--block">
       <h4>Массовое блокирование</h4>
       <p className="admin-sub">Заблокируйте или разблокируйте выбранный диапазон. Данные экскурсий и заявок при этом не удаляются.</p>
       <div className="filters-row">
@@ -1090,14 +1124,14 @@ export default function DayManagementPage() {
         <FieldControl label="Причина блокировки">
           <input type="text" maxLength={REASON_MAX_LENGTH} value={rangeActionForm.blockReason} onChange={(e) => setRangeActionForm((v) => ({ ...v, blockReason: sanitizeTextInput(e.target.value) }))} placeholder="Причина блокировки" />
         </FieldControl>
-        <button className="btn btn-primary" type="button" onClick={() => runRangeBlocksOperation('create')}>Заблокировать</button>
-        <button className="btn" type="button" onClick={() => runRangeBlocksOperation('deactivate')}>Разблокировать</button>
+        <button className="btn btn-warning" type="button" onClick={() => runRangeBlocksOperation('create')}>Заблокировать</button>
+        <button className="btn btn-success" type="button" onClick={() => runRangeBlocksOperation('deactivate')}>Разблокировать</button>
       </div>
     </div>
   )
 
   const renderRangeDeleteAction = () => (
-    <div className="day-actions-group">
+    <div className="day-actions-group day-actions-group--delete">
       <h4>Удаление диапазона</h4>
       <p className="admin-sub">Удаляет экскурсии за выбранный период. Активные заявки будут отменены.</p>
       <div className="filters-row">
@@ -1117,7 +1151,7 @@ export default function DayManagementPage() {
           <button
             key={option.id}
             type="button"
-            className={`day-action-choice${workflowAction === option.id ? ' is-selected' : ''}`}
+            className={`day-action-choice day-action-choice--${option.tone}${workflowAction === option.id ? ' is-selected' : ''}`}
             onClick={() => chooseWorkflowAction(option.id)}
           >
             <span className="day-action-choice-mark">{workflowAction === option.id ? 'Выбрано' : 'Действие'}</span>
@@ -1163,7 +1197,7 @@ export default function DayManagementPage() {
 
     return (
       <>
-        <div className="day-flow-selected-action">
+        <div className={`day-flow-selected-action day-flow-selected-action--${activeActionTone}`}>
           <div>
             <strong>{activeActionOption.label}</strong>
             <p className="admin-sub">{selectedSummary}</p>
@@ -1362,61 +1396,41 @@ export default function DayManagementPage() {
 
   const renderGuidedLayout = () => (
     <section className="day-flow">
-      <WorkflowStepCard
-        stepNumber={1}
-        title="Выбрать период"
-        summary={selectedSummary}
-        helper="Сначала задайте режим календаря: один день или диапазон."
-        isOpen={openWorkflowStep === 'period'}
-        isLocked={false}
-        onOpen={() => setOpenWorkflowStep('period')}
-        tourId="day-calendar"
-      >
-        {renderPeriodSelectionContent()}
-      </WorkflowStepCard>
+      <div className="day-flow-timeline" role="tablist" aria-label="Шаги управления днями">
+        {workflowSteps.map((step) => (
+          <button
+            key={step.id}
+            type="button"
+            className={`day-flow-timeline-step day-flow-timeline-step--${step.tone}${activeWorkflowStep.id === step.id ? ' is-active' : ''}${step.isComplete ? ' is-complete' : ''}${step.isLocked ? ' is-locked' : ''}`}
+            onClick={() => setOpenWorkflowStep(step.id)}
+            disabled={step.isLocked}
+            aria-current={activeWorkflowStep.id === step.id ? 'step' : undefined}
+          >
+            <span className="day-flow-timeline-index">{step.number}</span>
+            <span className="day-flow-timeline-copy">
+              <strong>{step.title}</strong>
+              <span>{step.summary}</span>
+            </span>
+          </button>
+        ))}
+      </div>
 
-      <WorkflowStepCard
-        stepNumber={2}
-        title={selectionMode === 'single' ? 'Выбрать действие для дня' : 'Выбрать действие для диапазона'}
-        summary={activeActionOption ? activeActionOption.label : 'Выберите одно логическое действие'}
-        helper={selectionMode === 'single'
-          ? 'После выбора даты решите, что именно нужно сделать с днем.'
-          : 'После выбора диапазона определите один массовый сценарий работы.'}
-        isOpen={openWorkflowStep === 'action'}
-        isLocked={!isSelectionReady}
-        onOpen={() => setOpenWorkflowStep('action')}
-        lockMessage={actionStepLockMessage}
-        tourId="day-actions"
-      >
-        {renderWorkflowActionChoices()}
-      </WorkflowStepCard>
+      {activeWorkflowStep.isLocked && activeWorkflowStep.lockMessage ? (
+        <div className="disabled-note">{activeWorkflowStep.lockMessage}</div>
+      ) : null}
 
-      <WorkflowStepCard
-        stepNumber={3}
-        title={activeActionOption ? activeActionOption.label : 'Настроить выбранное действие'}
-        summary={activeActionOption ? selectedSummary : 'Поля откроются после выбора действия'}
-        helper={activeActionOption?.description || 'На этом шаге видны только поля для одного выбранного сценария.'}
-        isOpen={openWorkflowStep === 'form'}
-        isLocked={!isSelectionReady || !activeActionOption}
-        onOpen={() => setOpenWorkflowStep('form')}
-        lockMessage={formStepLockMessage}
+      <CardSection
+        title={`Шаг ${activeWorkflowStep.number}. ${activeWorkflowStep.title}`}
+        subtitle={activeWorkflowStep.summary}
+        helper={activeWorkflowStep.helper}
+        className={`day-flow-panel day-flow-panel--${activeWorkflowStep.tone}`}
+        tourId={activeWorkflowStep.tourId}
       >
-        {renderWorkflowFormContent()}
-      </WorkflowStepCard>
-
-      <WorkflowStepCard
-        stepNumber={4}
-        title={selectionMode === 'single' ? 'Проверить расписание дня' : 'Проверить расписание диапазона'}
-        summary={resultsStepSummary}
-        helper="Здесь можно проверить результат, редактировать экскурсии и снять блокировки."
-        isOpen={openWorkflowStep === 'results'}
-        isLocked={!hasSelected}
-        onOpen={() => setOpenWorkflowStep('results')}
-        lockMessage="Результаты появятся после выбора периода."
-        tourId="day-results"
-      >
-        {renderResultsContent()}
-      </WorkflowStepCard>
+        {activeWorkflowStep.id === 'period' ? renderPeriodSelectionContent() : null}
+        {activeWorkflowStep.id === 'action' ? renderWorkflowActionChoices() : null}
+        {activeWorkflowStep.id === 'form' ? renderWorkflowFormContent() : null}
+        {activeWorkflowStep.id === 'results' ? renderResultsContent() : null}
+      </CardSection>
     </section>
   )
 
