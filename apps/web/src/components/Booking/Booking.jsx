@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Container from '../shared/Container'
 import Button from '../shared/Button'
 import Card from '../shared/Card'
@@ -117,6 +117,12 @@ const Booking = () => {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [successBooking, setSuccessBooking] = useState(null)
+  const availableDatesCacheRef = useRef(new Map())
+  const selectedDateRef = useRef('')
+
+  useEffect(() => {
+    selectedDateRef.current = date
+  }, [date])
 
   useEffect(() => {
     const storedBooking = getBookingFromCookie()
@@ -178,18 +184,33 @@ const Booking = () => {
       return
     }
 
+    const month = formatMonth(currentMonth)
+    const cacheKey = `${selectedType}:${month}`
+    const cachedItems = availableDatesCacheRef.current.get(cacheKey)
+
+    if (cachedItems) {
+      setAvailableDates(cachedItems)
+
+      if (selectedDateRef.current && !cachedItems.includes(selectedDateRef.current)) {
+        setDate('')
+        setSelectedSlotId(null)
+      }
+      return
+    }
+
     setLoadingDates(true)
 
     try {
       const response = await api.getAvailableDates({
         tourTypeId: selectedType,
-        month: formatMonth(currentMonth),
+        month,
       })
 
       const items = response.items || []
+      availableDatesCacheRef.current.set(cacheKey, items)
       setAvailableDates(items)
 
-      if (date && !items.includes(date)) {
+      if (selectedDateRef.current && !items.includes(selectedDateRef.current)) {
         setDate('')
         setSelectedSlotId(null)
       }
@@ -198,7 +219,7 @@ const Booking = () => {
     } finally {
       setLoadingDates(false)
     }
-  }, [selectedType, currentMonth, date, successBooking])
+  }, [selectedType, currentMonth, successBooking])
 
   useEffect(() => {
     loadAvailableDates()
