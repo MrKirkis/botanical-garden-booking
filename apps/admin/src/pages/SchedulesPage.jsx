@@ -9,6 +9,12 @@ import ConfirmDialog from '../components/admin/ConfirmDialog'
 import AdminShell from '../components/admin/AdminShell'
 import RowActionsMenu from '../components/admin/RowActionsMenu'
 
+const BOOKING_STATUS_LABEL = {
+  PENDING: 'Ожидает',
+  CONFIRMED: 'Подтверждена',
+  CANCELED: 'Отменена',
+}
+
 function localDateKey(value) {
   const d = new Date(value)
   const y = d.getFullYear()
@@ -24,6 +30,9 @@ export default function SchedulesPage() {
   const [date, setDate] = useState('')
   const [tourTypeId, setTourTypeId] = useState('')
   const [drafts, setDrafts] = useState({})
+  const [selectedSchedule, setSelectedSchedule] = useState(null)
+  const [scheduleBookings, setScheduleBookings] = useState([])
+  const [loadingScheduleBookings, setLoadingScheduleBookings] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -75,6 +84,12 @@ export default function SchedulesPage() {
         navigate('/login')
       })
   }, [loadAll, navigate])
+
+  useEffect(() => {
+    setSelectedSchedule(null)
+    setScheduleBookings([])
+    setLoadingScheduleBookings(false)
+  }, [date, tourTypeId])
 
   const grouped = useMemo(() => {
     const map = new Map()
@@ -141,6 +156,10 @@ export default function SchedulesPage() {
         setConfirmState((v) => ({ ...v, open: false }))
         try {
           await authFetch(`/api/admin/schedules/${item.id}`, { method: 'DELETE' })
+          if (selectedSchedule?.id === item.id) {
+            setSelectedSchedule(null)
+            setScheduleBookings([])
+          }
           setMessage('Экскурсия удалена')
           await loadSchedules()
         } catch (err) {
@@ -153,6 +172,33 @@ export default function SchedulesPage() {
   const logout = () => {
     clearToken()
     navigate('/login')
+  }
+
+  const closeScheduleBookings = () => {
+    setSelectedSchedule(null)
+    setScheduleBookings([])
+    setLoadingScheduleBookings(false)
+  }
+
+  const openScheduleBookings = async (item) => {
+    setSelectedSchedule(item)
+    setScheduleBookings([])
+    setLoadingScheduleBookings(true)
+
+    try {
+      const params = new URLSearchParams({ scheduleId: String(item.id) })
+      const data = await authFetch(`/api/admin/bookings?${params.toString()}`)
+      setScheduleBookings(data.items || [])
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        clearToken()
+        navigate('/login')
+        return
+      }
+      setError(err.message)
+    } finally {
+      setLoadingScheduleBookings(false)
+    }
   }
 
   return (
@@ -234,7 +280,11 @@ export default function SchedulesPage() {
                         const currentCapacity = Number(drafts[item.id]?.capacity ?? item.capacity)
                         return (
                           <tr key={item.id}>
-                            <td>{item.startTime}</td>
+                            <td>
+                              <button className="table-link-button" type="button" onClick={() => openScheduleBookings(item)}>
+                                {item.startTime}
+                              </button>
+                            </td>
                             <td>{item.tourType.name}</td>
                             <td>{item.bookedCount}</td>
                             <td>
@@ -261,6 +311,7 @@ export default function SchedulesPage() {
                               <RowActionsMenu
                                 label="Действия"
                                 actions={[
+                                  { key: 'bookings', label: 'Показать заявки', onClick: () => openScheduleBookings(item) },
                                   { key: 'remove', label: 'Удалить экскурсию', danger: true, onClick: () => askRemove(item) },
                                 ]}
                               />
@@ -276,6 +327,50 @@ export default function SchedulesPage() {
           </CardSection>
         )}
       </section>
+
+      {selectedSchedule && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={closeScheduleBookings}>
+          <section className="modal-card modal-card-lg" onClick={(e) => e.stopPropagation()}>
+            <div className="card-section-header">
+              <div>
+                <h3>Заявки на экскурсию</h3>
+                <p className="admin-sub">
+                  {new Date(selectedSchedule.date).toLocaleDateString('ru-RU')} · {selectedSchedule.startTime} · {selectedSchedule.tourType.name}
+                </p>
+              </div>
+              <button className="btn" type="button" onClick={closeScheduleBookings}>Закрыть</button>
+            </div>
+
+            {loadingScheduleBookings && <p className="admin-sub">Загрузка заявок...</p>}
+            {!loadingScheduleBookings && !scheduleBookings.length && <p className="admin-sub">На эту экскурсию пока никто не записался.</p>}
+
+            {!loadingScheduleBookings && scheduleBookings.length > 0 && (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Клиент</th>
+                      <th>Телефон</th>
+                      <th>Участники</th>
+                      <th>Статус</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {scheduleBookings.map((booking) => (
+                      <tr key={booking.id}>
+                        <td>{booking.fullName}</td>
+                        <td>{booking.phone}</td>
+                        <td>{booking.participants}</td>
+                        <td>{BOOKING_STATUS_LABEL[booking.status] || booking.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmState.open}

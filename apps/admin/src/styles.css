@@ -384,6 +384,25 @@ button:focus,
   vertical-align: top;
 }
 
+.table-link-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.table-link-button:hover {
+  color: #145233;
+  text-decoration: underline;
+}
+
+.table-link-button:focus-visible {
+  border-radius: 6px;
+}
+
 .actions {
   display: flex;
   gap: 6px;
@@ -628,6 +647,10 @@ button:focus,
 
 .modal-sm {
   width: min(440px, 100%);
+}
+
+.modal-card-lg {
+  width: min(880px, 100%);
 }
 
 .tour-overlay {
