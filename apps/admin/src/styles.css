@@ -384,6 +384,17 @@ button:focus,
   vertical-align: top;
 }
 
+.booking-client-cell {
+  width: 280px;
+  min-width: 220px;
+}
+
+.booking-client-name,
+.booking-client-phone {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .table-link-button {
   border: 0;
   padding: 0;
@@ -417,8 +428,10 @@ button:focus,
   position: absolute;
   z-index: 15;
   top: calc(100% + 6px);
-  right: 0;
+  right: auto;
+  width: max-content;
   min-width: 220px;
+  max-width: min(320px, calc(100vw - 16px));
   border: 1px solid var(--border);
   border-radius: 12px;
   background: #fff;

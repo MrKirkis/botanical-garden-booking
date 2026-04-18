@@ -430,13 +430,16 @@ export default function BookingsPage() {
                         <input type="checkbox" checked={selectedIds.includes(item.id)} onChange={() => toggleRow(item.id)} />
                       </td>
                       <td>{formatDateTime(item.createdAt)}</td>
-                      <td><div>{item.fullName}</div><div className="muted">{item.phone}</div></td>
+                      <td className="booking-client-cell">
+                        <div className="booking-client-name">{item.fullName}</div>
+                        <div className="muted booking-client-phone">{item.phone}</div>
+                      </td>
                       <td>{item.schedule?.tourType?.name || 'Удаленная экскурсия'}</td>
                       <td>{formatSchedule(item.schedule?.date, item.schedule?.startTime)}</td>
                       <td>{item.participants}</td>
                       <td><span className={`status-badge status-${item.status.toLowerCase()}`}>{STATUS_LABEL[item.status] || item.status}</span></td>
                       <td className="actions">
-                        <button className="btn btn-primary" type="button" onClick={() => openEditor(item)} disabled={!item.schedule?.id}>Открыть</button>
+                        <button className="btn btn-primary" type="button" onClick={() => openEditor(item)} disabled={!item.schedule?.id}>Перенести</button>
                         <RowActionsMenu
                           actions={[
                             { key: 'pending', label: 'В ожидание', onClick: () => setBookingStatus(item.id, 'PENDING') },
