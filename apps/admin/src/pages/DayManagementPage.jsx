@@ -10,11 +10,11 @@ import TimePickerField from '../components/admin/TimePickerField'
 import CalendarBoard from '../components/admin/CalendarBoard'
 import AdminShell from '../components/admin/AdminShell'
 import RowActionsMenu from '../components/admin/RowActionsMenu'
+import useMediaQuery from '../lib/useMediaQuery'
 
 const MAX_RANGE_DAYS = 31
 const CAPACITY_LIMITS = { min: 1, max: 10000 }
 const PRICE_LIMITS = { min: 0, max: 100000 }
-const REASON_MAX_LENGTH = 200
 
 const DEFAULT_CREATE = {
   date: '',
@@ -22,12 +22,6 @@ const DEFAULT_CREATE = {
   tourTypeId: '',
   capacity: 15,
   priceBase: 1200,
-}
-
-const DEFAULT_SINGLE_BLOCK = {
-  date: '',
-  tourTypeId: '',
-  reason: '',
 }
 
 const DEFAULT_DELETE_DAY = {
@@ -116,13 +110,6 @@ function parseIntegerField(value, { min = 0, max = Number.MAX_SAFE_INTEGER, labe
   return { ok: true, value: numeric }
 }
 
-function sanitizeTextInput(value, maxLength = REASON_MAX_LENGTH) {
-  return String(value ?? '')
-    .replace(/\s+/g, ' ')
-    .replace(/^\s+/, '')
-    .slice(0, maxLength)
-}
-
 function sanitizeTimeInput(value) {
   const cleaned = String(value ?? '')
     .replace(/[^\d:, ]/g, '')
@@ -177,6 +164,7 @@ function FieldControl({ label, children }) {
 export default function DayManagementPage() {
   const navigate = useNavigate()
   const lastCalendarRangeRef = useRef({ from: '', to: '' })
+  const isMobileLayout = useMediaQuery('(max-width: 640px)')
 
   const [tourTypes, setTourTypes] = useState([])
   const [calendarSlots, setCalendarSlots] = useState([])
@@ -189,7 +177,6 @@ export default function DayManagementPage() {
   const [rangeSelectionStart, setRangeSelectionStart] = useState('')
 
   const [createForm, setCreateForm] = useState(DEFAULT_CREATE)
-  const [singleBlockForm, setSingleBlockForm] = useState(DEFAULT_SINGLE_BLOCK)
   const [deleteDayForm, setDeleteDayForm] = useState(DEFAULT_DELETE_DAY)
   const [rangeActionForm, setRangeActionForm] = useState(DEFAULT_RANGE_ACTIONS)
   const [slotDrafts, setSlotDrafts] = useState({})
@@ -220,14 +207,21 @@ export default function DayManagementPage() {
 
   const selectedSummary = useMemo(() => {
     if (selectionMode === 'single') {
-      return selectedDate ? `Выбран день: ${formatDateLabel(selectedDate)}` : 'Выберите день в календаре'
+      return selectedDate
+        ? `Выбран день: ${formatDateLabel(selectedDate)}`
+        : isMobileLayout
+          ? 'Выберите дату в следующем шаге'
+          : 'Выберите день в календаре'
     }
     if (rangeSelectionStart && (!selectedRange.from || !selectedRange.to)) {
+      if (isMobileLayout) return 'Выберите даты диапазона в следующем шаге'
       return `Начало диапазона: ${formatDateLabel(rangeSelectionStart)}. Выберите конечную дату.`
     }
-    if (!selectedRange.from || !selectedRange.to) return 'Выберите первую дату диапазона в календаре'
+    if (!selectedRange.from || !selectedRange.to) {
+      return isMobileLayout ? 'Выберите даты диапазона в следующем шаге' : 'Выберите первую дату диапазона в календаре'
+    }
     return `${formatDateLabel(selectedRange.from)} - ${formatDateLabel(selectedRange.to)}`
-  }, [selectionMode, selectedDate, selectedRange.from, selectedRange.to, rangeSelectionStart])
+  }, [isMobileLayout, selectionMode, selectedDate, selectedRange.from, selectedRange.to, rangeSelectionStart])
 
   useEffect(() => {
     setSelectedSlotInfo(null)
@@ -265,10 +259,10 @@ export default function DayManagementPage() {
   }, [dayColumnsData, selectedDates])
 
   const isRangeSelectionPending = selectionMode === 'range' && (!selectedRange.from || !selectedRange.to)
+  const shouldDisableRangeActions = !isMobileLayout && isRangeSelectionPending
 
   const kpiItems = useMemo(() => {
     const slots = calendarSlots.length
-    const blocks = calendarBlocks.length
     const booked = calendarSlots.reduce((sum, slot) => sum + Number(slot.bookedCount || 0), 0)
     const capacity = calendarSlots.reduce((sum, slot) => sum + Number(slot.capacity || 0), 0)
     return [
@@ -277,7 +271,7 @@ export default function DayManagementPage() {
       { label: 'Занятые места', value: booked },
       { label: 'Свободные места', value: Math.max(capacity - booked, 0) },
     ]
-  }, [calendarSlots, calendarBlocks])
+  }, [calendarSlots])
 
   const loadTours = useCallback(async () => {
     const data = await authFetch('/api/tours')
@@ -401,6 +395,34 @@ export default function DayManagementPage() {
     }))
   }, [])
 
+  const setSingleDateFromActions = useCallback((date) => {
+    setSelectedDate(date)
+    setCreateForm((prev) => ({ ...prev, date }))
+    setDeleteDayForm((prev) => ({ ...prev, date }))
+  }, [])
+
+  const setRangeDatesFromActions = useCallback((field, value) => {
+    const draft = { ...rangeActionForm, [field]: value }
+    const nextFrom = draft.dateFrom
+    const nextTo = draft.dateTo
+
+    if (!nextFrom || !nextTo) {
+      setRangeActionForm(draft)
+      setSelectedRange({ from: nextFrom, to: nextTo })
+      setRangeSelectionStart('')
+      return
+    }
+
+    const normalized = normalizeRange(nextFrom, nextTo)
+    setRangeActionForm({
+      ...draft,
+      dateFrom: normalized.from,
+      dateTo: normalized.to,
+    })
+    setSelectedRange(normalized)
+    setRangeSelectionStart('')
+  }, [rangeActionForm])
+
   const handleCalendarDateSelection = useCallback((date, calendarApi) => {
     calendarApi?.unselect?.()
     if (selectionMode === 'range') {
@@ -442,6 +464,30 @@ export default function DayManagementPage() {
       setError(err.message)
     }
   }, [loadCalendar])
+
+  useEffect(() => {
+    if (!isMobileLayout) return
+
+    const from = selectionMode === 'single' ? selectedDate : selectedRange.from
+    const to = selectionMode === 'single' ? selectedDate : selectedRange.to
+
+    if (!from || !to) {
+      setCalendarRange({ from: '', to: '' })
+      setCalendarSlots([])
+      setCalendarBlocks([])
+      lastCalendarRangeRef.current = { from: '', to: '' }
+      return
+    }
+
+    const previous = lastCalendarRangeRef.current
+    if (previous.from === from && previous.to === to) return
+
+    lastCalendarRangeRef.current = { from, to }
+    setCalendarRange({ from, to })
+    loadCalendar(from, to).catch((err) => {
+      setError(err.message)
+    })
+  }, [isMobileLayout, loadCalendar, selectedDate, selectedRange.from, selectedRange.to, selectionMode])
 
   const createSingleSlot = async () => {
     if (!createForm.date || !createForm.tourTypeId) {
@@ -762,20 +808,28 @@ export default function DayManagementPage() {
           Диапазон дней
         </button>
       </div>
-      <p className="admin-sub">{selectedSummary}</p>
-      <div className="calendar-sticky">
-        <CalendarBoard
-          events={calendarEvents}
-          onDateClick={onCalendarDateClick}
-          onDayAreaClick={(date) => handleCalendarDateSelection(toDateKey(date))}
-          onRangeSelect={onCalendarRangeSelect}
-          onDatesSet={onCalendarDatesSet}
-          selectedDate={selectedDate}
-          selectedRange={selectedRange}
-          selectionAnchor={selectionMode === 'range' ? rangeSelectionStart : ''}
-          initialView="dayGridMonth"
-        />
-      </div>
+      <p className="admin-sub">
+        {isMobileLayout
+          ? (selectionMode === 'single'
+            ? 'Дата выбирается в следующем шаге.'
+            : 'Диапазон дат выбирается в следующем шаге.')
+          : selectedSummary}
+      </p>
+      {!isMobileLayout ? (
+        <div className="calendar-sticky">
+          <CalendarBoard
+            events={calendarEvents}
+            onDateClick={onCalendarDateClick}
+            onDayAreaClick={(date) => handleCalendarDateSelection(toDateKey(date))}
+            onRangeSelect={onCalendarRangeSelect}
+            onDatesSet={onCalendarDatesSet}
+            selectedDate={selectedDate}
+            selectedRange={selectedRange}
+            selectionAnchor={selectionMode === 'range' ? rangeSelectionStart : ''}
+            initialView="dayGridMonth"
+          />
+        </div>
+      ) : null}
     </>
   )
 
@@ -785,7 +839,16 @@ export default function DayManagementPage() {
       <p className="admin-sub">Добавьте новую экскурсию на выбранную дату с нужной вместимостью и ценой.</p>
       <div className="filters-row">
         <FieldControl label="Дата экскурсии">
-          <DatePickerField value={createForm.date} onChange={(value) => setCreateForm((prev) => ({ ...prev, date: value }))} />
+          <DatePickerField
+            value={createForm.date}
+            onChange={(value) => {
+              if (isMobileLayout) {
+                setSingleDateFromActions(value)
+                return
+              }
+              setCreateForm((prev) => ({ ...prev, date: value }))
+            }}
+          />
         </FieldControl>
         <FieldControl label="Время начала">
           <TimePickerField value={createForm.startTime} onChange={(value) => setCreateForm((v) => ({ ...v, startTime: value }))} />
@@ -840,7 +903,16 @@ export default function DayManagementPage() {
       <p className="admin-sub">Удаляет все экскурсии за дату. Активные заявки будут отменены.</p>
       <div className="filters-row">
         <FieldControl label="Дата удаления">
-          <DatePickerField value={deleteDayForm.date} onChange={(value) => setDeleteDayForm((prev) => ({ ...prev, date: value }))} />
+          <DatePickerField
+            value={deleteDayForm.date}
+            onChange={(value) => {
+              if (isMobileLayout) {
+                setSingleDateFromActions(value)
+                return
+              }
+              setDeleteDayForm((prev) => ({ ...prev, date: value }))
+            }}
+          />
         </FieldControl>
         {/* <label className="inline-check">
           <input type="checkbox" checked={deleteDayForm.removeBlocks} onChange={(e) => setDeleteDayForm((v) => ({ ...v, removeBlocks: e.target.checked }))} />
@@ -859,10 +931,28 @@ export default function DayManagementPage() {
       <p className="admin-sub">Создает экскурсии в выбранном диапазоне по дням недели и списку времени.</p>
       <div className="filters-row">
         <FieldControl label="Дата начала">
-          <DatePickerField value={rangeActionForm.dateFrom} onChange={(value) => setRangeActionForm((prev) => ({ ...prev, dateFrom: value }))} />
+          <DatePickerField
+            value={rangeActionForm.dateFrom}
+            onChange={(value) => {
+              if (isMobileLayout) {
+                setRangeDatesFromActions('dateFrom', value)
+                return
+              }
+              setRangeActionForm((prev) => ({ ...prev, dateFrom: value }))
+            }}
+          />
         </FieldControl>
         <FieldControl label="Дата конца">
-          <DatePickerField value={rangeActionForm.dateTo} onChange={(value) => setRangeActionForm((prev) => ({ ...prev, dateTo: value }))} />
+          <DatePickerField
+            value={rangeActionForm.dateTo}
+            onChange={(value) => {
+              if (isMobileLayout) {
+                setRangeDatesFromActions('dateTo', value)
+                return
+              }
+              setRangeActionForm((prev) => ({ ...prev, dateTo: value }))
+            }}
+          />
         </FieldControl>
         <FieldControl label="Тип экскурсии">
           <select value={rangeActionForm.tourTypeId} onChange={(e) => setRangeActionForm((v) => ({ ...v, tourTypeId: e.target.value }))}>
@@ -954,12 +1044,16 @@ export default function DayManagementPage() {
 
   const renderResultsContent = () => (
     <>
-      {!hasSelected && <p className="admin-sub">Выберите день или диапазон в календаре.</p>}
+      {!hasSelected && (
+        <p className="admin-sub">
+          {isMobileLayout ? 'Выберите день или диапазон в шаге 2.' : 'Выберите день или диапазон в календаре.'}
+        </p>
+      )}
 
       {hasSelected && selectionMode === 'single' && (
         <>
-          <div className="table-wrap">
-            <table className="table">
+          <div className="table-wrap table-wrap--responsive">
+            <table className="table table--stack-mobile">
               <thead>
                 <tr>
                   <th>Время</th>
@@ -977,21 +1071,21 @@ export default function DayManagementPage() {
                   const capacity = Number(draft.capacity ?? slot.capacity)
                   return (
                     <tr key={slot.id}>
-                      <td>{slot.startTime}</td>
-                      <td>{slot.tourType.name}</td>
-                      <td>{slot.bookedCount}</td>
-                      <td>
+                      <td data-label="Время">{slot.startTime}</td>
+                      <td data-label="Тип">{slot.tourType.name}</td>
+                      <td data-label="Занято мест">{slot.bookedCount}</td>
+                      <td data-label="Вместимость">
                         <FieldControl label="">
                           <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} />
                         </FieldControl>
                       </td>
-                      <td>{Math.max(capacity - Number(slot.bookedCount || 0), 0)}</td>
-                      <td>
+                      <td data-label="Свободно">{Math.max(capacity - Number(slot.bookedCount || 0), 0)}</td>
+                      <td data-label="Цена">
                         <FieldControl label="">
                           <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} />
                         </FieldControl>
                       </td>
-                      <td>
+                      <td data-label="Действия" className="table-cell-actions">
                         <div className="actions-row">
                           <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
                           <RowActionsMenu
@@ -1124,8 +1218,10 @@ export default function DayManagementPage() {
         {loading && <p>Загрузка...</p>}
         <section className="day-layout-top">
           <CardSection
-            title="Шаг 1. Выбрать период"
-            subtitle="Календарь задает рабочий режим. Можно переключиться вручную, если нужен один день или диапазон."
+            title={isMobileLayout ? 'Шаг 1. Выбрать режим' : 'Шаг 1. Выбрать период'}
+            subtitle={isMobileLayout
+              ? 'На телефоне здесь выбирается только режим работы: один день или диапазон.'
+              : 'Календарь задает рабочий режим. Можно переключиться вручную, если нужен один день или диапазон.'}
             className="day-calendar-card"
             tourId="day-calendar"
           >
@@ -1138,10 +1234,10 @@ export default function DayManagementPage() {
             helper={selectionMode === 'single'
               ? 'Сначала выберите дату, затем используйте одну из операций: создать экскурсию или удалить день.'
               : 'Сначала выберите диапазон, затем выполните массовое создание или удаление периода.'}
-            className={`day-actions-card ${isRangeSelectionPending ? 'is-disabled' : ''}`}
+            className={`day-actions-card ${shouldDisableRangeActions ? 'is-disabled' : ''}`}
             tourId="day-actions"
           >
-            {selectionMode === 'range' && isRangeSelectionPending && (
+            {selectionMode === 'range' && shouldDisableRangeActions && (
               <div className="disabled-note">
                 Сначала выберите диапазон полностью: первая дата задает начало, вторая дата задает конец.
               </div>
@@ -1154,7 +1250,7 @@ export default function DayManagementPage() {
             )}
 
             {selectionMode === 'range' && (
-              <fieldset className="disabled-fieldset" disabled={isRangeSelectionPending}>
+              <fieldset className="disabled-fieldset" disabled={shouldDisableRangeActions}>
                 {renderRangeCreateAction()}
                 {renderRangeDeleteAction()}
               </fieldset>
@@ -1164,7 +1260,11 @@ export default function DayManagementPage() {
 
         <CardSection
           title={selectionMode === 'single' ? 'Шаг 3. Проверить расписание выбранного дня' : 'Шаг 3. Проверить расписание выбранного диапазона'}
-          subtitle={selectionMode === 'single' ? selectedSummary : `Выбрано дней: ${selectedDates.length}`}
+          subtitle={selectionMode === 'single'
+            ? selectedSummary
+            : selectedDates.length
+              ? `Выбрано дней: ${selectedDates.length}`
+              : (isMobileLayout ? 'Выберите диапазон в шаге 2' : 'Выберите диапазон в календаре')}
           helper={selectionMode === 'single'
             ? `Экскурсий: ${resultSummary.slotCount}.`
             : `Всего экскурсий в диапазоне: ${resultSummary.slotCount}.`}
@@ -1188,7 +1288,7 @@ export default function DayManagementPage() {
 
       {selectedSlotInfo && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={closeSlotBookings}>
-          <section className="modal-card modal-card-lg" onClick={(e) => e.stopPropagation()}>
+          <section className="modal-card modal-card-lg modal-card-mobile-full" onClick={(e) => e.stopPropagation()}>
             <div className="card-section-header">
               <div>
                 <h3>Заявки на экскурсию</h3>
@@ -1203,8 +1303,8 @@ export default function DayManagementPage() {
             {!loadingSlotBookings && !slotBookings.length && <p className="admin-sub">На эту экскурсию пока никто не записался.</p>}
 
             {!loadingSlotBookings && slotBookings.length > 0 && (
-              <div className="table-wrap">
-                <table className="table">
+              <div className="table-wrap table-wrap--responsive">
+                <table className="table table--stack-mobile">
                   <thead>
                     <tr>
                       <th>Клиент</th>
@@ -1216,10 +1316,10 @@ export default function DayManagementPage() {
                   <tbody>
                     {slotBookings.map((booking) => (
                       <tr key={booking.id}>
-                        <td>{booking.fullName}</td>
-                        <td>{booking.phone}</td>
-                        <td>{booking.participants}</td>
-                        <td>{BOOKING_STATUS_LABEL[booking.status] || booking.status}</td>
+                        <td data-label="Клиент">{booking.fullName}</td>
+                        <td data-label="Телефон">{booking.phone}</td>
+                        <td data-label="Участники">{booking.participants}</td>
+                        <td data-label="Статус">{BOOKING_STATUS_LABEL[booking.status] || booking.status}</td>
                       </tr>
                     ))}
                   </tbody>

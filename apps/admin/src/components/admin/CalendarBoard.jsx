@@ -3,6 +3,7 @@ import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import interactionPlugin from '@fullcalendar/interaction'
 import ruLocale from '@fullcalendar/core/locales/ru'
+import useMediaQuery from '../../lib/useMediaQuery'
 
 function CalendarBoard({
   events,
@@ -18,6 +19,7 @@ function CalendarBoard({
 }) {
   const resolvedView = useMemo(() => initialView, [initialView])
   const onDayAreaClickRef = useRef(onDayAreaClick)
+  const isSmallScreen = useMediaQuery('(max-width: 640px)')
 
   useEffect(() => {
     onDayAreaClickRef.current = onDayAreaClick
@@ -45,16 +47,22 @@ function CalendarBoard({
       <FullCalendar
         plugins={[dayGridPlugin, interactionPlugin]}
         initialView={resolvedView}
-        headerToolbar={{
-          left: 'prev,next today',
-          center: 'title',
-          right: '',
-        }}
+        headerToolbar={isSmallScreen
+          ? {
+              left: 'prev,next',
+              center: 'title',
+              right: 'today',
+            }
+          : {
+              left: 'prev,next today',
+              center: 'title',
+              right: '',
+            }}
         locales={[ruLocale]}
         locale="ru"
         firstDay={1}
         height="auto"
-        dayMaxEvents={3}
+        dayMaxEvents={isSmallScreen ? 2 : 3}
         progressiveEventRendering
         selectable
         selectMirror

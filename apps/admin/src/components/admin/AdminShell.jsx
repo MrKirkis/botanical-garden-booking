@@ -7,6 +7,7 @@ import {
   ONBOARDING_PROGRESS_KEY,
   TOUR_STEPS_BY_ROUTE,
 } from '../../lib/onboarding'
+import useMediaQuery from '../../lib/useMediaQuery'
 
 export default function AdminShell({
   title,
@@ -17,6 +18,8 @@ export default function AdminShell({
 }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isTourOpen, setIsTourOpen] = useState(false)
+  const isCompactLayout = useMediaQuery('(max-width: 980px)')
+  const isMobileLayout = useMediaQuery('(max-width: 640px)')
   const steps = useMemo(() => TOUR_STEPS_BY_ROUTE[activeRoute] || [], [activeRoute])
 
   useEffect(() => {
@@ -40,6 +43,22 @@ export default function AdminShell({
     }
   }, [activeRoute, steps.length])
 
+  useEffect(() => {
+    setIsSidebarOpen(false)
+  }, [activeRoute, isCompactLayout])
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    if (!isCompactLayout || !isSidebarOpen) return undefined
+
+    const { overflow } = document.body.style
+    document.body.style.overflow = 'hidden'
+
+    return () => {
+      document.body.style.overflow = overflow
+    }
+  }, [isCompactLayout, isSidebarOpen])
+
   const closeSidebar = () => setIsSidebarOpen(false)
   const startTour = () => {
     localStorage.removeItem(ONBOARDING_DISMISSED_KEY)
@@ -48,34 +67,52 @@ export default function AdminShell({
   }
 
   return (
-    <main className={`admin-shell${isSidebarOpen ? ' sidebar-open' : ''}`}>
+    <main className={`admin-shell${isSidebarOpen ? ' sidebar-open' : ''}${isMobileLayout ? ' admin-shell-mobile' : ''}`}>
+      {isMobileLayout && !isSidebarOpen ? (
+        <button
+          type="button"
+          className="mobile-nav-toggle"
+          onClick={() => setIsSidebarOpen(true)}
+          aria-label="Открыть навигацию"
+        >
+          ☰
+        </button>
+      ) : null}
       <aside className="admin-sidebar">
         <div className="admin-sidebar-header">
           <strong>Админ-панель ботсада</strong>
           <span className="admin-sub">Управление заявками и расписанием</span>
         </div>
         <AdminNav activeRoute={activeRoute} onNavigate={closeSidebar} />
-      </aside>
-
-      <div className="admin-main">
-        <header className="admin-topbar">
-          <button
-            type="button"
-            className="sidebar-toggle"
-            onClick={() => setIsSidebarOpen((value) => !value)}
-            aria-label="Открыть навигацию"
-          >
-            ☰
-          </button>
-          <div className="admin-topbar-title">
-            <h1>{title}</h1>
-            {subtitle ? <p className="admin-sub">{subtitle}</p> : null}
-          </div>
-          <div className="admin-topbar-actions">
+        {isMobileLayout ? (
+          <div className="admin-sidebar-actions">
             <button type="button" className="btn" onClick={startTour}>Показать, как работать</button>
             {actions}
           </div>
-        </header>
+        ) : null}
+      </aside>
+
+      <div className={`admin-main${isMobileLayout ? ' admin-main-mobile' : ''}`}>
+        {!isMobileLayout ? (
+          <header className="admin-topbar">
+            <button
+              type="button"
+              className="sidebar-toggle"
+              onClick={() => setIsSidebarOpen((value) => !value)}
+              aria-label="Открыть навигацию"
+            >
+              ☰
+            </button>
+            <div className="admin-topbar-title">
+              <h1>{title}</h1>
+              {subtitle ? <p className="admin-sub">{subtitle}</p> : null}
+            </div>
+            <div className="admin-topbar-actions">
+              <button type="button" className="btn" onClick={startTour}>Показать, как работать</button>
+              {actions}
+            </div>
+          </header>
+        ) : null}
 
         <div className="admin-content">
           {children}

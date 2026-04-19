@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
+import useMediaQuery from '../../lib/useMediaQuery'
 
 function parseValue(value) {
   if (!value) return null
@@ -49,6 +50,7 @@ function formatDateDraft(value) {
 
 export default function DatePickerField({ value, onChange, placeholder = 'Выберите дату' }) {
   const [draftValue, setDraftValue] = useState(toDisplayDate(value))
+  const isSmallScreen = useMediaQuery('(max-width: 640px)')
 
   useEffect(() => {
     setDraftValue(toDisplayDate(value))
@@ -80,6 +82,7 @@ export default function DatePickerField({ value, onChange, placeholder = 'Выб
       className="input-like"
       popperClassName="admin-datepicker-popper"
       showPopperArrow={false}
+      withPortal={isSmallScreen}
     />
   )
 }

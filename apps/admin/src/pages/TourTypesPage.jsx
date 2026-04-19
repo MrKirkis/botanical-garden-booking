@@ -217,8 +217,8 @@ export default function TourTypesPage() {
           >
             {!items.length && <p className="admin-sub">Типы экскурсий пока не созданы.</p>}
             {!!items.length && (
-              <div className="table-wrap">
-                <table className="table">
+              <div className="table-wrap table-wrap--responsive">
+                <table className="table table--stack-mobile">
                   <thead>
                     <tr>
                       <th>ID</th>
@@ -234,31 +234,33 @@ export default function TourTypesPage() {
                   <tbody>
                     {items.map((item) => (
                       <tr key={item.id}>
-                        <td>{item.id}</td>
-                        <td>{item.name}</td>
-                        <td>{item.description}</td>
-                        <td>{item.maxPeople}</td>
-                        <td>{item.isActive ? 'Активен' : 'Отключен'}</td>
-                        <td>{item.slotsCount}</td>
-                        <td>{item.activeBookingsCount}</td>
-                        <td className="actions">
-                          <button type="button" className="btn btn-primary" onClick={() => openEdit(item)}>Изменить</button>
-                          <RowActionsMenu
-                            label="Действия"
-                            actions={[
-                              {
-                                key: 'toggle',
-                                label: item.isActive ? 'Деактивировать' : 'Активировать',
-                                onClick: () => toggleActive(item),
-                              },
-                              {
-                                key: 'remove',
-                                label: 'Удалить полностью',
-                                danger: true,
-                                onClick: () => askRemoveType(item),
-                              },
-                            ]}
-                          />
+                        <td data-label="ID">{item.id}</td>
+                        <td data-label="Название">{item.name}</td>
+                        <td data-label="Описание">{item.description}</td>
+                        <td data-label="Макс. группа">{item.maxPeople}</td>
+                        <td data-label="Статус">{item.isActive ? 'Активен' : 'Отключен'}</td>
+                        <td data-label="Экскурсии">{item.slotsCount}</td>
+                        <td data-label="Активные заявки">{item.activeBookingsCount}</td>
+                        <td data-label="Действия" className="table-cell-actions">
+                          <div className="actions">
+                            <button type="button" className="btn btn-primary" onClick={() => openEdit(item)}>Изменить</button>
+                            <RowActionsMenu
+                              label="Действия"
+                              actions={[
+                                {
+                                  key: 'toggle',
+                                  label: item.isActive ? 'Деактивировать' : 'Активировать',
+                                  onClick: () => toggleActive(item),
+                                },
+                                {
+                                  key: 'remove',
+                                  label: 'Удалить полностью',
+                                  danger: true,
+                                  onClick: () => askRemoveType(item),
+                                },
+                              ]}
+                            />
+                          </div>
                         </td>
                       </tr>
                     ))}

@@ -262,8 +262,8 @@ export default function SchedulesPage() {
                     <p className="admin-sub">Редактируйте вместимость и цену прямо в таблице.</p>
                   </div>
                 </div>
-                <div className="table-wrap">
-                  <table className="table">
+                <div className="table-wrap table-wrap--responsive">
+                  <table className="table table--stack-mobile">
                     <thead>
                       <tr>
                         <th>Время</th>
@@ -280,14 +280,14 @@ export default function SchedulesPage() {
                         const currentCapacity = Number(drafts[item.id]?.capacity ?? item.capacity)
                         return (
                           <tr key={item.id}>
-                            <td>
+                            <td data-label="Время">
                               <button className="table-link-button" type="button" onClick={() => openScheduleBookings(item)}>
                                 {item.startTime}
                               </button>
                             </td>
-                            <td>{item.tourType.name}</td>
-                            <td>{item.bookedCount}</td>
-                            <td>
+                            <td data-label="Тип экскурсии">{item.tourType.name}</td>
+                            <td data-label="Занято мест">{item.bookedCount}</td>
+                            <td data-label="Вместимость">
                               <input
                                 type="number"
                                 min="1"
@@ -296,8 +296,8 @@ export default function SchedulesPage() {
                                 onChange={(e) => updateDraft(item.id, 'capacity', e.target.value)}
                               />
                             </td>
-                            <td>{Math.max(currentCapacity - Number(item.bookedCount || 0), 0)}</td>
-                            <td>
+                            <td data-label="Свободно">{Math.max(currentCapacity - Number(item.bookedCount || 0), 0)}</td>
+                            <td data-label="Цена">
                               <input
                                 type="number"
                                 min="0"
@@ -306,15 +306,17 @@ export default function SchedulesPage() {
                                 onChange={(e) => updateDraft(item.id, 'priceBase', e.target.value)}
                               />
                             </td>
-                            <td className="actions">
-                              <button className="btn btn-primary" type="button" onClick={() => save(item)}>Сохранить</button>
-                              <RowActionsMenu
-                                label="Действия"
-                                actions={[
-                                  { key: 'bookings', label: 'Показать заявки', onClick: () => openScheduleBookings(item) },
-                                  { key: 'remove', label: 'Удалить экскурсию', danger: true, onClick: () => askRemove(item) },
-                                ]}
-                              />
+                            <td data-label="Действия" className="table-cell-actions">
+                              <div className="actions">
+                                <button className="btn btn-primary" type="button" onClick={() => save(item)}>Сохранить</button>
+                                <RowActionsMenu
+                                  label="Действия"
+                                  actions={[
+                                    { key: 'bookings', label: 'Показать заявки', onClick: () => openScheduleBookings(item) },
+                                    { key: 'remove', label: 'Удалить экскурсию', danger: true, onClick: () => askRemove(item) },
+                                  ]}
+                                />
+                              </div>
                             </td>
                           </tr>
                         )
@@ -330,7 +332,7 @@ export default function SchedulesPage() {
 
       {selectedSchedule && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={closeScheduleBookings}>
-          <section className="modal-card modal-card-lg" onClick={(e) => e.stopPropagation()}>
+          <section className="modal-card modal-card-lg modal-card-mobile-full" onClick={(e) => e.stopPropagation()}>
             <div className="card-section-header">
               <div>
                 <h3>Заявки на экскурсию</h3>
@@ -345,8 +347,8 @@ export default function SchedulesPage() {
             {!loadingScheduleBookings && !scheduleBookings.length && <p className="admin-sub">На эту экскурсию пока никто не записался.</p>}
 
             {!loadingScheduleBookings && scheduleBookings.length > 0 && (
-              <div className="table-wrap">
-                <table className="table">
+              <div className="table-wrap table-wrap--responsive">
+                <table className="table table--stack-mobile">
                   <thead>
                     <tr>
                       <th>Клиент</th>
@@ -358,10 +360,10 @@ export default function SchedulesPage() {
                   <tbody>
                     {scheduleBookings.map((booking) => (
                       <tr key={booking.id}>
-                        <td>{booking.fullName}</td>
-                        <td>{booking.phone}</td>
-                        <td>{booking.participants}</td>
-                        <td>{BOOKING_STATUS_LABEL[booking.status] || booking.status}</td>
+                        <td data-label="Клиент">{booking.fullName}</td>
+                        <td data-label="Телефон">{booking.phone}</td>
+                        <td data-label="Участники">{booking.participants}</td>
+                        <td data-label="Статус">{BOOKING_STATUS_LABEL[booking.status] || booking.status}</td>
                       </tr>
                     ))}
                   </tbody>

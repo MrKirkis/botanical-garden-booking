@@ -407,8 +407,14 @@ export default function BookingsPage() {
 
         {!loading && (
           <CardSection title="Список заявок" subtitle={`Найдено: ${filteredItems.length}`} helper="Открывайте заявку для редактирования и переноса. Вторичные действия доступны через меню строки." tourId="bookings-table">
-            <div className="table-wrap">
-              <table className="table">
+            <div className="table-mobile-toolbar">
+              <label className="inline-check">
+                <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
+                Выбрать все заявки в текущем списке
+              </label>
+            </div>
+            <div className="table-wrap table-wrap--responsive">
+              <table className="table table--stack-mobile">
                 <thead>
                   <tr>
                     <th>
@@ -426,30 +432,32 @@ export default function BookingsPage() {
                 <tbody>
                   {filteredItems.map((item) => (
                     <tr key={item.id}>
-                      <td>
+                      <td data-label="Выбор" className="table-cell-choice">
                         <input type="checkbox" checked={selectedIds.includes(item.id)} onChange={() => toggleRow(item.id)} />
                       </td>
-                      <td>{formatDateTime(item.createdAt)}</td>
-                      <td className="booking-client-cell">
+                      <td data-label="Создано">{formatDateTime(item.createdAt)}</td>
+                      <td data-label="Клиент" className="booking-client-cell">
                         <div className="booking-client-name">{item.fullName}</div>
                         <div className="muted booking-client-phone">{item.phone}</div>
                       </td>
-                      <td>{item.schedule?.tourType?.name || 'Удаленная экскурсия'}</td>
-                      <td>{formatSchedule(item.schedule?.date, item.schedule?.startTime)}</td>
-                      <td>{item.participants}</td>
-                      <td><span className={`status-badge status-${item.status.toLowerCase()}`}>{STATUS_LABEL[item.status] || item.status}</span></td>
-                      <td className="actions">
-                        <button className="btn btn-primary" type="button" onClick={() => openEditor(item)} disabled={!item.schedule?.id}>Перенести</button>
-                        <RowActionsMenu
-                          actions={[
-                            { key: 'pending', label: 'В ожидание', onClick: () => setBookingStatus(item.id, 'PENDING') },
-                            { key: 'confirm', label: 'Подтвердить заявку', onClick: () => setBookingStatus(item.id, 'CONFIRMED') },
-                            { key: 'cancel', label: 'Отменить заявку', danger: true, onClick: () => askCancel(item.id) },
-                            ...(scope === 'ACTIVE'
-                              ? [{ key: 'archive', label: 'Переместить в архив', onClick: () => askArchive(item.id) }]
-                              : [{ key: 'restore', label: 'Вернуть из архива', onClick: () => setBookingArchived(item.id, false) }]),
-                          ]}
-                        />
+                      <td data-label="Тип экскурсии">{item.schedule?.tourType?.name || 'Удаленная экскурсия'}</td>
+                      <td data-label="Дата и время">{formatSchedule(item.schedule?.date, item.schedule?.startTime)}</td>
+                      <td data-label="Участники">{item.participants}</td>
+                      <td data-label="Статус"><span className={`status-badge status-${item.status.toLowerCase()}`}>{STATUS_LABEL[item.status] || item.status}</span></td>
+                      <td data-label="Действия" className="table-cell-actions">
+                        <div className="actions">
+                          <button className="btn btn-primary" type="button" onClick={() => openEditor(item)} disabled={!item.schedule?.id}>Перенести</button>
+                          <RowActionsMenu
+                            actions={[
+                              { key: 'pending', label: 'В ожидание', onClick: () => setBookingStatus(item.id, 'PENDING') },
+                              { key: 'confirm', label: 'Подтвердить заявку', onClick: () => setBookingStatus(item.id, 'CONFIRMED') },
+                              { key: 'cancel', label: 'Отменить заявку', danger: true, onClick: () => askCancel(item.id) },
+                              ...(scope === 'ACTIVE'
+                                ? [{ key: 'archive', label: 'Переместить в архив', onClick: () => askArchive(item.id) }]
+                                : [{ key: 'restore', label: 'Вернуть из архива', onClick: () => setBookingArchived(item.id, false) }]),
+                            ]}
+                          />
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -462,7 +470,7 @@ export default function BookingsPage() {
 
       {editing && (
         <div className="modal-backdrop">
-          <section className="modal-card">
+          <section className="modal-card modal-card-mobile-full">
             <PageHeader
               title="Редактирование заявки"
               subtitle="Измените данные клиента, статус и экскурсию, если нужно перенести заявку."
@@ -511,8 +519,8 @@ export default function BookingsPage() {
                 {loadingCandidates && <span className="muted">Загрузка доступных экскурсий...</span>}
               </div>
 
-              <div className="table-wrap">
-                <table className="table">
+              <div className="table-wrap table-wrap--responsive">
+                <table className="table table--stack-mobile">
                   <thead>
                     <tr>
                       <th></th>
@@ -525,17 +533,17 @@ export default function BookingsPage() {
                   <tbody>
                     {candidateSlots.map((slot) => (
                       <tr key={slot.id}>
-                        <td>
+                        <td data-label="Выбор" className="table-cell-choice">
                           <input
                             type="radio"
                             checked={editor.scheduleId === slot.id}
                             onChange={() => setEditor((v) => ({ ...v, scheduleId: slot.id }))}
                           />
                         </td>
-                        <td>{new Date(slot.date).toLocaleDateString('ru-RU')}</td>
-                        <td>{slot.startTime}</td>
-                        <td>{slot.tourTypeName}</td>
-                        <td>{slot.freeSpots}</td>
+                        <td data-label="Дата">{new Date(slot.date).toLocaleDateString('ru-RU')}</td>
+                        <td data-label="Время">{slot.startTime}</td>
+                        <td data-label="Тип">{slot.tourTypeName}</td>
+                        <td data-label="Свободно">{slot.freeSpots}</td>
                       </tr>
                     ))}
                   </tbody>

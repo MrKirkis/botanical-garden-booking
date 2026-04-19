@@ -13,7 +13,7 @@ export default function ConfirmDialog({
 
   return (
     <div className="modal-backdrop">
-      <section className="modal-card modal-sm">
+      <section className="modal-card modal-sm modal-card-mobile-sheet">
         <h3>{title}</h3>
         <p className="admin-sub">{message}</p>
         {helper ? <p className="admin-sub">{helper}</p> : null}

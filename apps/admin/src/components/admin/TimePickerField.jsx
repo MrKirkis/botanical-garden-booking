@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
+import useMediaQuery from '../../lib/useMediaQuery'
 
 function parseTime(value) {
   const [hours, minutes] = String(value || '10:00').split(':').map(Number)
@@ -36,6 +37,7 @@ function parseManualTime(value) {
 
 export default function TimePickerField({ value, onChange }) {
   const [draftValue, setDraftValue] = useState(String(value || ''))
+  const isSmallScreen = useMediaQuery('(max-width: 640px)')
 
   useEffect(() => {
     setDraftValue(String(value || ''))
@@ -70,6 +72,7 @@ export default function TimePickerField({ value, onChange }) {
       className="input-like"
       popperClassName="admin-datepicker-popper"
       showPopperArrow={false}
+      withPortal={isSmallScreen}
     />
   )
 }
