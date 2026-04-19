@@ -1084,6 +1084,15 @@ button:focus,
   border-radius: 14px;
   padding: 14px;
   background: #fff;
+  min-height: 100%;
+}
+
+.day-actions-inline-action {
+  display: flex;
+  margin-left: auto;
+  justify-content: flex-end;
+  align-items: flex-end;
+  align-self: stretch;
 }
 
 .day-actions-group--create {

@@ -474,7 +474,7 @@ export default function DayManagementPage() {
           priceBase: priceResult.value,
         }),
       })
-    }, 'Экскурсия создана')
+    }, 'Успешно создано: экскурсия добавлена')
   }
 
   // Временно отключено: single-day блокировка
@@ -594,7 +594,7 @@ export default function DayManagementPage() {
         }),
       }),
     )
-    setOperationResult(`Создано: ${result.createdCount}, пропущено существующих: ${result.skippedExisting}, пропущено из-за блокировок: ${result.skippedBlocked}`)
+    setOperationResult(`Успешно создано: ${result.createdCount}, пропущено существующих: ${result.skippedExisting}`)
   }
 
   // Временно отключено: массовое блокирование диапазона
@@ -802,7 +802,9 @@ export default function DayManagementPage() {
         <FieldControl label="Базовая цена">
           <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={createForm.priceBase} onChange={(e) => setCreateForm((v) => ({ ...v, priceBase: sanitizeIntegerInput(e.target.value, PRICE_LIMITS) }))} placeholder="Цена" />
         </FieldControl>
-        <button className="btn btn-primary" type="button" onClick={createSingleSlot}>Добавить</button>
+        <div className="day-actions-inline-action">
+          <button className="btn btn-primary" type="button" onClick={createSingleSlot}>Добавить</button>
+        </div>
       </div>
     </div>
   )
@@ -840,11 +842,13 @@ export default function DayManagementPage() {
         <FieldControl label="Дата удаления">
           <DatePickerField value={deleteDayForm.date} onChange={(value) => setDeleteDayForm((prev) => ({ ...prev, date: value }))} />
         </FieldControl>
-        <label className="inline-check">
+        {/* <label className="inline-check">
           <input type="checkbox" checked={deleteDayForm.removeBlocks} onChange={(e) => setDeleteDayForm((v) => ({ ...v, removeBlocks: e.target.checked }))} />
           Удалять блокировки
-        </label>
-        <button className="btn btn-danger" type="button" onClick={askDeleteDay}>Удалить день</button>
+        </label> */}
+        <div className="day-actions-inline-action">
+          <button className="btn btn-danger" type="button" onClick={askDeleteDay}>Удалить день</button>
+        </div>
       </div>
     </div>
   )
@@ -879,7 +883,9 @@ export default function DayManagementPage() {
           <input type="checkbox" checked={rangeActionForm.skipExisting} onChange={(e) => setRangeActionForm((v) => ({ ...v, skipExisting: e.target.checked }))} />
           Пропускать существующие
         </label>
-        <button className="btn btn-primary" type="button" onClick={runRangeCreateSlots}>Создать в диапазоне</button>
+        <div className="day-actions-inline-action">
+          <button className="btn btn-primary" type="button" onClick={runRangeCreateSlots}>Создать в диапазоне</button>
+        </div>
       </div>
       <div className="weekday-row">
         {[1, 2, 3, 4, 5, 6, 7].map((day) => (
@@ -937,10 +943,10 @@ export default function DayManagementPage() {
       <h4>Удаление диапазона</h4>
       <p className="admin-sub">Удаляет экскурсии за выбранный период. Активные заявки будут отменены.</p>
       <div className="filters-row">
-        <label className="inline-check">
+        {/* <label className="inline-check">
           <input type="checkbox" checked={rangeActionForm.removeBlocks} onChange={(e) => setRangeActionForm((v) => ({ ...v, removeBlocks: e.target.checked }))} />
           Удалять блокировки
-        </label>
+        </label> */}
         <button className="btn btn-danger" type="button" onClick={askDeleteRange}>Удалить диапазон</button>
       </div>
     </div>
@@ -975,13 +981,13 @@ export default function DayManagementPage() {
                       <td>{slot.tourType.name}</td>
                       <td>{slot.bookedCount}</td>
                       <td>
-                        <FieldControl label="Вместимость">
+                        <FieldControl label="">
                           <input type="number" min="1" max="10000" inputMode="numeric" step="1" value={draft.capacity ?? slot.capacity} onChange={(e) => updateSlotDraft(slot.id, 'capacity', e.target.value)} />
                         </FieldControl>
                       </td>
                       <td>{Math.max(capacity - Number(slot.bookedCount || 0), 0)}</td>
                       <td>
-                        <FieldControl label="Цена">
+                        <FieldControl label="">
                           <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} />
                         </FieldControl>
                       </td>
