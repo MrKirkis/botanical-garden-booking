@@ -185,7 +185,7 @@ export default function TourTypesPage() {
           <p className="admin-sub">Удаление выполняйте только после проверки связанных экскурсий и заявок. Для временного скрытия используйте деактивацию.</p>
         </CardSection>
 
-        <KpiCards items={kpiItems} />
+        <KpiCards items={kpiItems} loading={loading} />
 
         <CardSection
           title={editing ? 'Редактирование типа' : 'Новый тип экскурсии'}

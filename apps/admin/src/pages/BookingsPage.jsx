@@ -366,7 +366,7 @@ export default function BookingsPage() {
     >
       <section className="admin-workspace" data-tour-id="bookings-main">
 
-        <KpiCards items={kpiItems} />
+        <KpiCards items={kpiItems} loading={loading} />
 
         <CardSection title="Режим списка">
           <div className="filters-row">

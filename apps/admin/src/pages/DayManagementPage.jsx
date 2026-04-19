@@ -1112,7 +1112,7 @@ export default function DayManagementPage() {
       }
     >
       <section className="admin-workspace">
-        <KpiCards items={kpiItems} />
+        <KpiCards items={kpiItems} loading={loading} />
         <InlineAlert type="success" message={operationResult} onClose={() => setOperationResult('')} autoHideMs={4000} />
         <InlineAlert type="error" message={error} onClose={() => setError('')} autoHideMs={5000} />
         {loading && <p>Загрузка...</p>}

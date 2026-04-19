@@ -255,6 +255,26 @@ body {
   font-size: 26px;
 }
 
+.stat-card-skeleton {
+  display: inline-block;
+  width: 72px;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #e3e8e5 0%, #f3f6f4 50%, #e3e8e5 100%);
+  background-size: 200% 100%;
+  animation: stat-card-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes stat-card-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
 input,
 select,
 button,

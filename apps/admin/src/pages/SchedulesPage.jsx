@@ -223,7 +223,7 @@ export default function SchedulesPage() {
           <p className="admin-sub">Если нужно массово управлять днями, диапазонами и блокировками, используйте «Управление днями».</p>
         </CardSection>
 
-        <KpiCards items={kpiItems} />
+        <KpiCards items={kpiItems} loading={loading} />
 
         <CardSection
           title="Фильтры"
