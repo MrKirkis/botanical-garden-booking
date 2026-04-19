@@ -420,6 +420,12 @@ button:focus,
   flex-wrap: wrap;
 }
 
+.actions-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .row-actions-menu {
   position: relative;
 }

@@ -9,7 +9,9 @@ export default function RowActionsMenu({ actions = [], label = 'Действия
 
   useEffect(() => {
     const onClick = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false)
+      const clickedTrigger = rootRef.current?.contains(event.target)
+      const clickedDropdown = dropdownRef.current?.contains(event.target)
+      if (!clickedTrigger && !clickedDropdown) setOpen(false)
     }
 
     document.addEventListener('mousedown', onClick)

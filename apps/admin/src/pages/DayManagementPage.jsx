@@ -50,6 +50,12 @@ const DEFAULT_RANGE_ACTIONS = {
   removeBlocks: true,
 }
 
+const BOOKING_STATUS_LABEL = {
+  PENDING: 'Ожидает',
+  CONFIRMED: 'Подтверждена',
+  CANCELED: 'Отменена',
+}
+
 function toDateKey(value) {
   const d = new Date(value)
   const year = d.getFullYear()
@@ -267,7 +273,7 @@ export default function DayManagementPage() {
     const capacity = calendarSlots.reduce((sum, slot) => sum + Number(slot.capacity || 0), 0)
     return [
       { label: 'Экскурсии в видимом периоде', value: slots },
-      { label: 'Активные блокировки', value: blocks },
+      // { label: 'Активные блокировки', value: blocks },
       { label: 'Занятые места', value: booked },
       { label: 'Свободные места', value: Math.max(capacity - booked, 0) },
     ]
@@ -732,6 +738,12 @@ export default function DayManagementPage() {
     }
   }
 
+  const closeSlotBookings = () => {
+    setSelectedSlotInfo(null)
+    setSlotBookings([])
+    setLoadingSlotBookings(false)
+  }
+
   const renderPeriodSelectionContent = () => (
     <>
       <div className="mode-switch" role="tablist" aria-label="Режим работы с календарем">
@@ -973,15 +985,17 @@ export default function DayManagementPage() {
                           <input type="number" min="0" max="100000" inputMode="numeric" step="1" value={draft.priceBase ?? Number(slot.priceBase)} onChange={(e) => updateSlotDraft(slot.id, 'priceBase', e.target.value)} />
                         </FieldControl>
                       </td>
-                      <td className="actions">
-                        <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
-                        <RowActionsMenu
-                          label="Действия"
-                          actions={[
-                            { key: 'bookings', label: 'Показать заявки', onClick: () => loadSlotBookings(slot) },
-                            { key: 'remove', label: 'Удалить экскурсию', danger: true, onClick: () => removeSlotFromColumn(slot.id) },
-                          ]}
-                        />
+                      <td>
+                        <div className="actions-row">
+                          <button className="btn btn-primary" type="button" onClick={() => saveSlotFromColumn(slot)}>Сохранить</button>
+                          <RowActionsMenu
+                            label="Действия"
+                            actions={[
+                              { key: 'bookings', label: 'Показать заявки', onClick: () => loadSlotBookings(slot) },
+                              { key: 'remove', label: 'Удалить экскурсию', danger: true, onClick: () => removeSlotFromColumn(slot.id) },
+                            ]}
+                          />
+                        </div>
                       </td>
                     </tr>
                   )
@@ -991,41 +1005,9 @@ export default function DayManagementPage() {
             {!dayColumnsData[selectedDate]?.slots?.length && <p className="admin-sub">Нет экскурсий на выбранный день.</p>}
           </div>
 
-          {selectedSlotInfo && (
-            <div className="day-actions-group">
-              <h4>Заявки на {selectedSlotInfo.startTime} · {selectedSlotInfo.tourType.name}</h4>
-              {loadingSlotBookings && <p className="admin-sub">Загрузка заявок...</p>}
-              {!loadingSlotBookings && !slotBookings.length && <p className="admin-sub">Заявок нет.</p>}
-              {!loadingSlotBookings && slotBookings.length > 0 && (
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Клиент</th>
-                        <th>Телефон</th>
-                        <th>Участники</th>
-                        <th>Статус</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {slotBookings.map((booking) => (
-                        <tr key={booking.id}>
-                          <td>{booking.fullName}</td>
-                          <td>{booking.phone}</td>
-                          <td>{booking.participants}</td>
-                          <td>{booking.status}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-
           <div className="day-actions-group">
-            <h4>Блокировки дня</h4>
-            {!dayColumnsData[selectedDate]?.blocks?.length && <p className="admin-sub">Нет блокировок на выбранный день.</p>}
+            {/* <h4>Блокировки дня</h4>
+            {!dayColumnsData[selectedDate]?.blocks?.length && <p className="admin-sub">Нет блокировок на выбранный день.</p>} */}
             {(dayColumnsData[selectedDate]?.blocks || []).map((block) => (
               <div key={block.id} className="range-slot-card">
                 <p>{getBlockScopeLabel(block.tourType)}</p>
@@ -1120,7 +1102,7 @@ export default function DayManagementPage() {
   return (
     <AdminShell
       title="Управление днями"
-      subtitle="Классический режим управления днями, диапазонами, экскурсиями и заявками."
+      subtitle="Режим управления днями, диапазонами, экскурсиями и заявками."
       activeRoute="day-management"
       actions={
         <>
@@ -1148,8 +1130,8 @@ export default function DayManagementPage() {
             title={selectionMode === 'single' ? 'Шаг 2. Действия для дня' : 'Шаг 2. Действия для диапазона'}
             subtitle={selectedSummary}
             helper={selectionMode === 'single'
-              ? 'Сначала выберите дату, затем используйте одну из трех операций: создать экскурсию, заблокировать день или удалить день.'
-              : 'Сначала выберите диапазон, затем выполните массовое создание, блокировку или удаление периода.'}
+              ? 'Сначала выберите дату, затем используйте одну из операций: создать экскурсию или удалить день.'
+              : 'Сначала выберите диапазон, затем выполните массовое создание или удаление периода.'}
             className={`day-actions-card ${isRangeSelectionPending ? 'is-disabled' : ''}`}
             tourId="day-actions"
           >
@@ -1178,8 +1160,8 @@ export default function DayManagementPage() {
           title={selectionMode === 'single' ? 'Шаг 3. Проверить расписание выбранного дня' : 'Шаг 3. Проверить расписание выбранного диапазона'}
           subtitle={selectionMode === 'single' ? selectedSummary : `Выбрано дней: ${selectedDates.length}`}
           helper={selectionMode === 'single'
-            ? `Экскурсий: ${resultSummary.slotCount}. Блокировок: ${resultSummary.blockCount}.`
-            : `Всего экскурсий в диапазоне: ${resultSummary.slotCount}. Блокировок: ${resultSummary.blockCount}.`}
+            ? `Экскурсий: ${resultSummary.slotCount}.`
+            : `Всего экскурсий в диапазоне: ${resultSummary.slotCount}.`}
           className="day-layout-bottom"
           tourId="day-results"
         >
@@ -1197,6 +1179,50 @@ export default function DayManagementPage() {
         onConfirm={confirmState.onConfirm || (() => setConfirmState((v) => ({ ...v, open: false })))}
         onCancel={() => setConfirmState((v) => ({ ...v, open: false }))}
       />
+
+      {selectedSlotInfo && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={closeSlotBookings}>
+          <section className="modal-card modal-card-lg" onClick={(e) => e.stopPropagation()}>
+            <div className="card-section-header">
+              <div>
+                <h3>Заявки на экскурсию</h3>
+                <p className="admin-sub">
+                  {new Date(selectedSlotInfo.date).toLocaleDateString('ru-RU')} · {selectedSlotInfo.startTime} · {selectedSlotInfo.tourType.name}
+                </p>
+              </div>
+              <button className="btn" type="button" onClick={closeSlotBookings}>Закрыть</button>
+            </div>
+
+            {loadingSlotBookings && <p className="admin-sub">Загрузка заявок...</p>}
+            {!loadingSlotBookings && !slotBookings.length && <p className="admin-sub">На эту экскурсию пока никто не записался.</p>}
+
+            {!loadingSlotBookings && slotBookings.length > 0 && (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Клиент</th>
+                      <th>Телефон</th>
+                      <th>Участники</th>
+                      <th>Статус</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {slotBookings.map((booking) => (
+                      <tr key={booking.id}>
+                        <td>{booking.fullName}</td>
+                        <td>{booking.phone}</td>
+                        <td>{booking.participants}</td>
+                        <td>{BOOKING_STATUS_LABEL[booking.status] || booking.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </AdminShell>
   )
 }
