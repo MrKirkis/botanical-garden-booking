@@ -21,7 +21,7 @@ const DEFAULT_CREATE = {
   startTime: '10:00',
   tourTypeId: '',
   capacity: 15,
-  priceBase: 1200,
+  priceBase: 400,
 }
 
 const DEFAULT_DELETE_DAY = {

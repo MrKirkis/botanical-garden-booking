@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import useMediaQuery from '../../lib/useMediaQuery'
+import { ADMIN_DATEPICKER_LOCALE } from '../../lib/datepickerLocale'
 
 function parseValue(value) {
   if (!value) return null
@@ -59,6 +60,7 @@ export default function DatePickerField({ value, onChange, placeholder = 'Выб
   return (
     <DatePicker
       selected={parseValue(value)}
+      locale={ADMIN_DATEPICKER_LOCALE}
       value={draftValue}
       onChange={(date) => {
         const nextValue = toDateString(date)
@@ -80,6 +82,8 @@ export default function DatePickerField({ value, onChange, placeholder = 'Выб
       placeholderText={placeholder}
       dateFormat="dd.MM.yyyy"
       className="input-like"
+      calendarClassName="admin-datepicker-calendar"
+      popperPlacement="bottom-start"
       popperClassName="admin-datepicker-popper"
       showPopperArrow={false}
       withPortal={isSmallScreen}

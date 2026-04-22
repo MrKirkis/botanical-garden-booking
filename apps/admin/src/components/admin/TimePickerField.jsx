@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import useMediaQuery from '../../lib/useMediaQuery'
+import { ADMIN_DATEPICKER_LOCALE } from '../../lib/datepickerLocale'
 
 function parseTime(value) {
   const [hours, minutes] = String(value || '10:00').split(':').map(Number)
@@ -46,6 +47,7 @@ export default function TimePickerField({ value, onChange }) {
   return (
     <DatePicker
       selected={parseTime(value)}
+      locale={ADMIN_DATEPICKER_LOCALE}
       value={draftValue}
       onChange={(date) => {
         const nextValue = toTimeString(date)
@@ -70,6 +72,8 @@ export default function TimePickerField({ value, onChange }) {
       timeCaption="Время"
       dateFormat="HH:mm"
       className="input-like"
+      calendarClassName="admin-datepicker-calendar admin-datepicker-calendar--time"
+      popperPlacement="bottom-start"
       popperClassName="admin-datepicker-popper"
       showPopperArrow={false}
       withPortal={isSmallScreen}
