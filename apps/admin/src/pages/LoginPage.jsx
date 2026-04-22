@@ -6,6 +6,7 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -41,10 +42,25 @@ export default function LoginPage() {
         <form className="admin-form" onSubmit={submit}>
           <p className="admin-sub">Используйте рабочий email и пароль сотрудника.</p>
           <label htmlFor="email">Email</label>
-          <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input id="email" type="email" value={'admin@example.com'} onChange={(e) => setEmail(e.target.value)} required />
 
           <label htmlFor="password">Пароль</label>
-          <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            value={'admin12345'}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <label htmlFor="show-password">
+            <input
+              id="show-password"
+              type="checkbox"
+              checked={showPassword}
+              onChange={(e) => setShowPassword(e.target.checked)}
+            />
+            Показать пароль
+          </label>
 
           {error && <p className="admin-error">{error}</p>}
 
