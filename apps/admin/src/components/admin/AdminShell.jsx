@@ -1,12 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import AdminNav from './AdminNav'
-import GuidedTour from './GuidedTour'
-import {
-  ONBOARDING_COMPLETED_KEY,
-  ONBOARDING_DISMISSED_KEY,
-  ONBOARDING_PROGRESS_KEY,
-  TOUR_STEPS_BY_ROUTE,
-} from '../../lib/onboarding'
 import useMediaQuery from '../../lib/useMediaQuery'
 
 export default function AdminShell({
@@ -17,34 +10,19 @@ export default function AdminShell({
   children,
 }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
-  const [isTourOpen, setIsTourOpen] = useState(false)
   const isCompactLayout = useMediaQuery('(max-width: 980px)')
   const isMobileLayout = useMediaQuery('(max-width: 640px)')
-  const steps = useMemo(() => TOUR_STEPS_BY_ROUTE[activeRoute] || [], [activeRoute])
 
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         setIsSidebarOpen(false)
-        setIsTourOpen(false)
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
-
-  useEffect(() => {
-    if (!steps.length) return
-
-    const completed = localStorage.getItem(ONBOARDING_COMPLETED_KEY) === 'true'
-    const dismissed = localStorage.getItem(ONBOARDING_DISMISSED_KEY) === 'true'
-
-    if (!completed && !dismissed) {
-      setIsTourOpen(true)
-      localStorage.setItem(ONBOARDING_PROGRESS_KEY, activeRoute)
-    }
-  }, [activeRoute, steps.length])
 
   useEffect(() => {
     setIsSidebarOpen(false)
@@ -118,21 +96,6 @@ export default function AdminShell({
           aria-label="Закрыть навигацию"
         />
       ) : null}
-
-      <GuidedTour
-        open={isTourOpen}
-        steps={steps}
-        storageKey={ONBOARDING_COMPLETED_KEY}
-        onClose={() => {
-          localStorage.setItem(ONBOARDING_DISMISSED_KEY, 'true')
-          setIsTourOpen(false)
-        }}
-        onDone={() => {
-          localStorage.setItem(ONBOARDING_COMPLETED_KEY, 'true')
-          localStorage.removeItem(ONBOARDING_DISMISSED_KEY)
-          setIsTourOpen(false)
-        }}
-      />
     </main>
   )
 }
