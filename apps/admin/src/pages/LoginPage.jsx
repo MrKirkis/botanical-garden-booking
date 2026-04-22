@@ -4,8 +4,8 @@ import { setToken } from '../lib/auth'
 
 export default function LoginPage() {
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState('admin@example.com')
+  const [password, setPassword] = useState('admin12345')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -42,13 +42,13 @@ export default function LoginPage() {
         <form className="admin-form" onSubmit={submit}>
           <p className="admin-sub">Используйте рабочий email и пароль сотрудника.</p>
           <label htmlFor="email">Email</label>
-          <input id="email" type="email" value={'admin@example.com'} onChange={(e) => setEmail(e.target.value)} required />
+          <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
 
           <label htmlFor="password">Пароль</label>
           <input
             id="password"
             type={showPassword ? 'text' : 'password'}
-            value={'admin12345'}
+            value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
           />
