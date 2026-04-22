@@ -26,10 +26,6 @@ const EMPTY_EDITOR = {
   id: '',
   fullName: '',
   phone: '',
-  participants: 1,
-  concessionType: 'NONE',
-  visitType: 'STANDARD',
-  status: 'PENDING',
   scheduleId: '',
   allowTourTypeChange: false,
 }
@@ -44,6 +40,16 @@ function formatSchedule(value, startTime) {
   return `${day} ${startTime}`
 }
 
+function toDateFieldValue(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 export default function BookingsPage() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -56,6 +62,7 @@ export default function BookingsPage() {
   const [editor, setEditor] = useState(EMPTY_EDITOR)
   const [editing, setEditing] = useState(false)
   const [candidateSlots, setCandidateSlots] = useState([])
+  const [editorCandidateDate, setEditorCandidateDate] = useState('')
   const [loadingCandidates, setLoadingCandidates] = useState(false)
   const [confirmState, setConfirmState] = useState({ open: false, title: '', message: '', helper: '', onConfirm: null, danger: false, confirmLabel: 'Подтвердить' })
   const [loading, setLoading] = useState(true)
@@ -149,7 +156,7 @@ export default function BookingsPage() {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
 
-  const loadCandidates = useCallback(async (booking, allowTypeChange = false) => {
+  const loadCandidates = useCallback(async (booking, { allowTypeChange = false, date = '' } = {}) => {
     if (!booking.schedule?.id) {
       setCandidateSlots([])
       return
@@ -158,6 +165,7 @@ export default function BookingsPage() {
     try {
       const params = new URLSearchParams()
       params.set('excludeScheduleId', booking.schedule.id)
+      if (date) params.set('date', date)
       if (!allowTypeChange) params.set('tourTypeId', String(booking.schedule.tourType.id))
       const data = await authFetch(`/api/admin/slots/candidates?${params.toString()}`)
       setCandidateSlots(data.items || [])
@@ -178,20 +186,18 @@ export default function BookingsPage() {
       id: booking.id,
       fullName: booking.fullName,
       phone: booking.phone,
-      participants: booking.participants,
-      concessionType: booking.concessionType,
-      visitType: booking.visitType,
-      status: booking.status,
       scheduleId: booking.schedule.id,
       allowTourTypeChange: false,
     })
+    setEditorCandidateDate(toDateFieldValue(booking.schedule.date))
     setEditing(true)
-    loadCandidates(booking, false)
+    loadCandidates(booking, { allowTypeChange: false, date: toDateFieldValue(booking.schedule.date) })
   }
 
   const closeEditor = () => {
     setEditing(false)
     setEditor(EMPTY_EDITOR)
+    setEditorCandidateDate('')
     setCandidateSlots([])
   }
 
@@ -203,10 +209,6 @@ export default function BookingsPage() {
         body: JSON.stringify({
           fullName: editor.fullName,
           phone: editor.phone,
-          participants: Number(editor.participants),
-          concessionType: editor.concessionType,
-          visitType: editor.visitType,
-          status: editor.status,
           scheduleId: editor.scheduleId || undefined,
           allowTourTypeChange: editor.allowTourTypeChange,
         }),
@@ -473,36 +475,35 @@ export default function BookingsPage() {
           <section className="modal-card modal-card-mobile-full">
             <PageHeader
               title="Редактирование заявки"
-              subtitle="Измените данные клиента, статус и экскурсию, если нужно перенести заявку."
+              subtitle="Измените имя, телефон и при необходимости перенесите заявку на другую экскурсию."
               actions={<button className="btn" type="button" onClick={closeEditor}>Закрыть</button>}
             />
 
             <CardSection title="Данные клиента">
-              <p className="admin-sub">Проверьте контакты и число участников перед сохранением.</p>
+              <p className="admin-sub">Оставили только актуальные поля клиента: имя и телефон.</p>
               <div className="filters-row filters-row--wide">
                 <input type="text" value={editor.fullName} onChange={(e) => setEditor((v) => ({ ...v, fullName: e.target.value }))} placeholder="ФИО" />
                 <input type="tel" value={editor.phone} onChange={(e) => setEditor((v) => ({ ...v, phone: e.target.value }))} placeholder="Телефон" />
-                <input type="number" min="1" max="500" value={editor.participants} onChange={(e) => setEditor((v) => ({ ...v, participants: e.target.value }))} />
-                <select value={editor.concessionType} onChange={(e) => setEditor((v) => ({ ...v, concessionType: e.target.value }))}>
-                  <option value="NONE">Без льготы</option>
-                  <option value="STUDENT">Студент</option>
-                  <option value="SENIOR">Пенсионер</option>
-                </select>
-                <select value={editor.visitType} onChange={(e) => setEditor((v) => ({ ...v, visitType: e.target.value }))}>
-                  <option value="STANDARD">Обычное</option>
-                  <option value="PRIVATE">Индивидуальное</option>
-                </select>
-                <select value={editor.status} onChange={(e) => setEditor((v) => ({ ...v, status: e.target.value }))}>
-                  <option value="PENDING">Ожидает</option>
-                  <option value="CONFIRMED">Подтверждена</option>
-                  <option value="CANCELED">Отменена</option>
-                </select>
               </div>
             </CardSection>
 
             <CardSection title="Перенос в другую экскурсию">
-              <p className="admin-sub">Выберите одну доступную экскурсию. При необходимости разрешите смену типа экскурсии.</p>
+              <p className="admin-sub">Выберите одну доступную экскурсию. Можно сузить список по дате и при необходимости разрешить смену типа экскурсии.</p>
               <div className="filters-row filters-row--wide">
+                <DatePickerField
+                  value={editorCandidateDate}
+                  onChange={(nextDate) => {
+                    setEditorCandidateDate(nextDate)
+                    const booking = items.find((item) => item.id === editor.id)
+                    if (booking) {
+                      loadCandidates(booking, {
+                        allowTypeChange: editor.allowTourTypeChange,
+                        date: nextDate,
+                      })
+                    }
+                  }}
+                  placeholder="Фильтр по дате"
+                />
                 <label className="inline-check">
                   <input
                     type="checkbox"
@@ -511,7 +512,12 @@ export default function BookingsPage() {
                       const next = e.target.checked
                       setEditor((v) => ({ ...v, allowTourTypeChange: next }))
                       const booking = items.find((item) => item.id === editor.id)
-                      if (booking) loadCandidates(booking, next)
+                      if (booking) {
+                        loadCandidates(booking, {
+                          allowTypeChange: next,
+                          date: editorCandidateDate,
+                        })
+                      }
                     }}
                   />
                   Разрешить смену типа экскурсии при переносе
@@ -549,6 +555,9 @@ export default function BookingsPage() {
                   </tbody>
                 </table>
               </div>
+              {!loadingCandidates && !candidateSlots.length && (
+                <p className="admin-sub">Нет доступных экскурсий для выбранного фильтра.</p>
+              )}
 
               <div className="filters-row">
                 <button className="btn btn-primary" type="button" onClick={saveEditor}>Сохранить изменения</button>
