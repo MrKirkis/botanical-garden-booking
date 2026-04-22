@@ -25,10 +25,11 @@
 - Админка: `http://localhost:5174`
 - API health: `http://localhost:3000/api/health`
 
-## Тестовый админ (создается сидом)
+## Инициальный superadmin
 
-- Email: `admin@desktopsad.local`
-- Password: `admin12345`
+- Создается сидом только на пустой БД.
+- Задается через `SUPERADMIN_EMAIL` и `SUPERADMIN_PASSWORD` в `apps/api/.env`.
+- При повторных запусках существующий админ не пересоздается, и пароль не перезаписывается.
 
 ## Ключевые API
 

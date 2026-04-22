@@ -96,17 +96,28 @@ async function upsertBaseSchedules(baseTypes) {
   }
 }
 
-async function upsertAdmin() {
-  const adminPasswordHash = await bcrypt.hash('admin12345', 10)
+async function ensureSuperAdmin() {
+  const existingAdmin = await prisma.user.findFirst({
+    where: { role: 'ADMIN' },
+  })
 
-  await prisma.user.upsert({
-    where: { email: 'admin@desktopsad.local' },
-    update: {
-      passwordHash: adminPasswordHash,
-      role: 'ADMIN',
-    },
-    create: {
-      email: 'admin@desktopsad.local',
+  if (existingAdmin) return
+
+  const adminEmail = process.env.SUPERADMIN_EMAIL
+  const adminPassword = process.env.SUPERADMIN_PASSWORD
+
+  if (!adminEmail || !adminPassword) {
+    console.warn(
+      'SUPERADMIN_EMAIL or SUPERADMIN_PASSWORD is not set. Skipping superadmin bootstrap for an empty database.',
+    )
+    return
+  }
+
+  const adminPasswordHash = await bcrypt.hash(adminPassword, 10)
+
+  await prisma.user.create({
+    data: {
+      email: adminEmail,
       passwordHash: adminPasswordHash,
       role: 'ADMIN',
     },
@@ -116,7 +127,7 @@ async function upsertAdmin() {
 async function main() {
   const baseTypes = await ensureBaseTourTypes()
   await upsertBaseSchedules(baseTypes)
-  await upsertAdmin()
+  await ensureSuperAdmin()
 }
 
 main()
