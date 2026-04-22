@@ -24,7 +24,6 @@
 - Клиент: `http://localhost:5173`
 - Админка: `http://localhost:5174`
 - API health: `http://localhost:3000/api/health`
-- Страница успеха записи: `http://localhost:5173/booking-success`
 
 ## Тестовый админ (создается сидом)
 

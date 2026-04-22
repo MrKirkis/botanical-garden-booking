@@ -37,7 +37,6 @@ export default function LoginPage() {
     <main className="admin-page">
       <section className="admin-card admin-card--narrow">
         <h1>Админ-панель ботсада</h1>
-        <p className="admin-sub">Вход для сотрудников, работающих с заявками и расписанием.</p>
 
         <form className="admin-form" onSubmit={submit}>
           <p className="admin-sub">Используйте рабочий email и пароль сотрудника.</p>
